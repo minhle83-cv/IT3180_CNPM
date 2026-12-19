@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Kind {
+  INCOME
+  EXPENSE
+}
+
+enum GoalStatus {
+  ACTIVE
+  COMPLETED
+}
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  passwordHash String
+  fullName String
+  phone String?
+  avatarUrl String?
+  role Role @default(USER)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  lastLoginAt DateTime?
+  transactions Transaction[]
+  budgets Budget[]
+  goals SavingGoal[]
+  contributions GoalContribution[]
+  notifications Notification[]
+}
+
+model Category {
+  id String @id @default(cuid())
+  name String
+  type Kind
+  icon String
+  color String
+  isActive Boolean @default(true)
+  transactions Transaction[]
+  budgets Budget[]
+  @@unique([name, type])
+}
+
+model Transaction {
+  id String @id @default(cuid())
+  userId String
+  categoryId String
+  type Kind
+  amount Int
+  note String?
+  date DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  @@index([userId, date])
+  @@index([date, type])
+}
+
+model Budget {
+  id String @id @default(cuid())
+  userId String
+  month String
+  categoryId String?
+  limitAmount Int
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  @@unique([userId, month, categoryId])
+}
+
+model SavingGoal {
+  id String @id @default(cuid())
+  userId String
+  name String
+  targetAmount Int
+  currentAmount Int @default(0)
+  deadline DateTime?
+  icon String
+  color String
+  status GoalStatus @default(ACTIVE)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contributions GoalContribution[]
+  @@index([userId, status])
+}
+
+model GoalContribution {
+  id String @id @default(cuid())
+  goalId String
+  userId String
+  amount Int
+  note String?
+  date DateTime @default(now())
+  goal SavingGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, goalId, date])
+}
+
+model Notification {
+  id String @id @default(cuid())
+  userId String
+  type String
+  title String
+  message String
+  isRead Boolean @default(false)
+  createdAt DateTime @default(now())
+  dedupeKey String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, dedupeKey])
+  @@index([userId, isRead, createdAt])
+}

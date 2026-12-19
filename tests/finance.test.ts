@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import {
+  budgetProgress,
+  day,
+  delta,
+  goalBalance,
+  totals,
+} from "../lib/finance";
+import { dateSeries } from "../lib/stats";
+
+describe("Ngân sách", () => {
+  it.each([
+    [79, "good", []],
+    [80, "warning", [80]],
+    [99, "warning", [80]],
+    [100, "danger", [80, 100]],
+    [125, "danger", [80, 100]],
+  ])("xử lý mức chi %i%%", (spent, status, thresholds) => {
+    expect(budgetProgress(spent, 100)).toMatchObject({
+      status,
+      thresholds,
+      remaining: 100 - spent,
+    });
+  });
+});
+describe("Thống kê", () => {
+  it("tính tổng và so sánh tháng", () => {
+    expect(
+      totals([
+        { type: "INCOME", amount: 150000 },
+        { type: "EXPENSE", amount: 21000 },
+        { type: "EXPENSE", amount: 4000 },
+      ]),
+    ).toEqual({ income: 150000, expense: 25000, balance: 125000 });
+    expect(delta(25000, 20000)).toBe(25);
+    expect(delta(100, 0)).toBeNull();
+  });
+  it("gom tuần qua ranh giới tháng và dùng ngày Việt Nam", () => {
+    expect(dateSeries("2026-12-31", "2027-01-05", "week")).toEqual([
+      "2026-12-28",
+      "2027-01-04",
+    ]);
+    expect(day("2026-12-31T18:00:00Z")).toBe("2027-01-01");
+  });
+});
+describe("Mục tiêu", () => {
+  it("chặn rút vượt số dư và cho phép rút hết", () => {
+    expect(goalBalance(100000, -100001)).toBeNull();
+    expect(goalBalance(100000, -100000)).toBe(0);
+    expect(goalBalance(100000, 50000)).toBe(150000);
+  });
+});
