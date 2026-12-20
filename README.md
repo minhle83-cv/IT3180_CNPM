@@ -85,6 +85,4 @@ Tất cả đường dẫn có tiền tố `/api`. Phản hồi JSON có dạng 
 | GET, POST | /admin/categories | Danh sách, tạo danh mục |
 | PATCH, DELETE | /admin/categories/:id | Sửa, đổi trạng thái, xóa hoặc vô hiệu hóa |
 
-Xem [DEMO.md](DEMO.md) để quay video giới thiệu.
 
-Xem [đề bài gốc](docs/DE-BAI.md) để đối chiếu yêu cầu của đồ án.
