@@ -30,25 +30,63 @@ export async function transactionApi(
         from: dateKey.optional(),
         to: dateKey.optional(),
       })
-      .parse(query);
+      .parse({
+        ...query,
+        from: query.from || undefined,
+        to: query.to || undefined,
+      });
     const { page, size, q, type, categoryId, from, to } = filters;
+    if (from && to && from > to)
+      fail(400, "RANGE", "Từ ngày phải trước hoặc bằng Đến ngày.");
+
     const where: Prisma.TransactionWhereInput = {
       userId,
       type,
       categoryId,
-      note: q ? { contains: q } : undefined,
       date: {
         gte: from ? dateStart(from) : undefined,
         lte: to ? dateEnd(to) : undefined,
       },
     };
+    const orderBy: Prisma.TransactionOrderByWithRelationInput[] = [
+      { date: "desc" },
+      { createdAt: "desc" },
+      { id: "desc" },
+    ];
+    const offset = (page - 1) * size;
+
+    if (q) {
+      const literal = q.normalize().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const search = new RegExp(literal, "iu");
+      return db.$transaction(async (tx) => {
+        // SQLite's text matching handles case only for ASCII.
+        const candidates = await tx.transaction.findMany({
+          where: { ...where, note: { not: null } },
+          select: { id: true, note: true },
+          orderBy,
+        });
+        const matches = candidates.filter(
+          ({ note }) => note !== null && search.test(note.normalize()),
+        );
+        const ids = matches.slice(offset, offset + size).map(({ id }) => id);
+        const items = ids.length
+          ? await tx.transaction.findMany({
+              where: { ...where, id: { in: ids } },
+              include: { category: true },
+              orderBy,
+            })
+          : [];
+        return { items, total: matches.length, page, size };
+      });
+    }
+
     const [items, total] = await db.$transaction([
       db.transaction.findMany({
         where,
         include: { category: true },
-        skip: (page - 1) * size,
+        skip: offset,
         take: size,
-        orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        orderBy,
       }),
       db.transaction.count({ where }),
     ]);

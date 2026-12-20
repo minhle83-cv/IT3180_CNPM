@@ -268,6 +268,8 @@ export function Transactions({ initialSearch }: { initialSearch: string }) {
   const [detail, setDetail] = useState<Tx | null>(null);
   const [deleting, setDeleting] = useState<Tx | null>(null);
   const [busy, setBusy] = useState(false);
+  const invalidDateRange =
+    !!filters.from && !!filters.to && filters.from > filters.to;
   const params = new URLSearchParams(
     Object.entries({ ...filters, page: String(page) }).filter(
       ([, value]) => value,
@@ -276,6 +278,7 @@ export function Transactions({ initialSearch }: { initialSearch: string }) {
   const query = useQuery({
     queryKey: ["transactions", params.toString()],
     queryFn: () => api<Paged<Tx>>("transactions?" + params),
+    enabled: !invalidDateRange,
   });
   function filter(key: keyof typeof filters, value: string) {
     setPage(1);
@@ -365,10 +368,23 @@ export function Transactions({ initialSearch }: { initialSearch: string }) {
               type="date"
               value={filters.to}
               onChange={(e) => filter("to", e.target.value)}
+              aria-invalid={invalidDateRange}
+              aria-describedby={
+                invalidDateRange ? "transaction-date-error" : undefined
+              }
             />
+            {invalidDateRange && (
+              <small
+                className="field-error"
+                id="transaction-date-error"
+                role="alert"
+              >
+                Từ ngày phải trước hoặc bằng Đến ngày.
+              </small>
+            )}
           </label>
         </div>
-        {query.isPending ? (
+        {invalidDateRange ? null : query.isPending ? (
           <Skeleton />
         ) : query.isError ? (
           <QueryError reload={() => query.refetch()} />
