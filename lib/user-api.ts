@@ -2,7 +2,15 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "./db";
 import { budgetRows, checkAlerts } from "./budgets";
-import { dateEnd, dateStart, goalBalance, month, shiftMonth } from "./finance";
+import {
+  dateEnd,
+  dateStart,
+  goalBalance,
+  matchesQuery,
+  month,
+  normalizeSearch,
+  shiftMonth,
+} from "./finance";
 import { fail, input, missing } from "./server";
 import {
   dateKey,
@@ -32,27 +40,50 @@ export async function transactionApi(
       })
       .parse(query);
     const { page, size, q, type, categoryId, from, to } = filters;
+    if (from && to && from > to)
+      fail(400, "RANGE", "Chọn khoảng ngày hợp lệ.");
+    const needle = q ? normalizeSearch(q) : "";
     const where: Prisma.TransactionWhereInput = {
       userId,
       type,
       categoryId,
-      note: q ? { contains: q } : undefined,
       date: {
         gte: from ? dateStart(from) : undefined,
         lte: to ? dateEnd(to) : undefined,
       },
     };
-    const [items, total] = await db.$transaction([
-      db.transaction.findMany({
-        where,
-        include: { category: true },
-        skip: (page - 1) * size,
-        take: size,
-        orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-      }),
-      db.transaction.count({ where }),
-    ]);
-    return { items, total, page, size };
+    const orderBy: Prisma.TransactionOrderByWithRelationInput[] = [
+      { date: "desc" },
+      { createdAt: "desc" },
+      { id: "desc" },
+    ];
+    if (!needle) {
+      const [items, total] = await db.$transaction([
+        db.transaction.findMany({
+          where,
+          include: { category: true },
+          skip: (page - 1) * size,
+          take: size,
+          orderBy,
+        }),
+        db.transaction.count({ where }),
+      ]);
+      return { items, total, page, size };
+    }
+    const candidates = await db.transaction.findMany({
+      where: { ...where, note: { not: null } },
+      include: { category: true },
+      orderBy,
+    });
+    const filtered = candidates.filter((item) =>
+      matchesQuery(item.note, needle),
+    );
+    return {
+      items: filtered.slice((page - 1) * size, page * size),
+      total: filtered.length,
+      page,
+      size,
+    };
   }
   if (request.method === "GET" && id)
     return (

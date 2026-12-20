@@ -273,9 +273,12 @@ export function Transactions({ initialSearch }: { initialSearch: string }) {
       ([, value]) => value,
     ),
   );
+  const validRange =
+    !filters.from || !filters.to || filters.from <= filters.to;
   const query = useQuery({
     queryKey: ["transactions", params.toString()],
     queryFn: () => api<Paged<Tx>>("transactions?" + params),
+    enabled: validRange,
   });
   function filter(key: keyof typeof filters, value: string) {
     setPage(1);
@@ -368,7 +371,12 @@ export function Transactions({ initialSearch }: { initialSearch: string }) {
             />
           </label>
         </div>
-        {query.isPending ? (
+        {!validRange ? (
+          <Empty
+            title="Chọn khoảng ngày hợp lệ"
+            description="Ngày bắt đầu không được sau ngày kết thúc."
+          />
+        ) : query.isPending ? (
           <Skeleton />
         ) : query.isError ? (
           <QueryError reload={() => query.refetch()} />

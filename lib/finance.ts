@@ -48,6 +48,15 @@ export const goalBalance = (balance: number, change: number) =>
   balance + change < 0 ? null : balance + change;
 export const delta = (current: number, previous: number) =>
   previous === 0 ? null : ((current - previous) / Math.abs(previous)) * 100;
+export const normalizeSearch = (value: string) =>
+  value.normalize("NFC").trim().toLocaleLowerCase("vi-VN");
+export const matchesQuery = (
+  value: string | null | undefined,
+  query: string,
+) => {
+  const needle = normalizeSearch(query);
+  return !needle || (value ? normalizeSearch(value).includes(needle) : false);
+};
 export const palette = [
   "#0d9488",
   "#f97362",
