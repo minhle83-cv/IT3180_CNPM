@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { dateLabel, day, vnd } from "@/lib/finance";
 import { transactionInput } from "@/lib/validation";
 import {
+  alertToasts,
   api,
   CategoryIcon,
   Confirm,
@@ -76,12 +77,7 @@ export function TransactionEditor({
             values,
           );
           toast.success(item ? "Đã cập nhật giao dịch." : "Đã thêm giao dịch.");
-          result.alerts.forEach((alert) =>
-            toast.warning(alert.title, {
-              description: alert.message,
-              duration: 6500,
-            }),
-          );
+          alertToasts(result.alerts);
           close();
           await client.invalidateQueries();
         } catch (error) {

@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import confetti from "canvas-confetti";
 import { dateLabel, dateStart, day, month, palette, vnd } from "@/lib/finance";
 import {
+  alertToasts,
   api,
   CategoryIcon,
   Confirm,
@@ -29,7 +30,7 @@ import {
   Skeleton,
 } from "./ui";
 import { useCategories } from "./transactions";
-import type { Budget, Goal } from "./types";
+import type { Budget, Goal, Notice } from "./types";
 
 export function Progress({
   percent,
@@ -84,12 +85,15 @@ export function Budgets() {
   async function copy() {
     setBusy(true);
     try {
-      const result = await api<{ count: number }>("budgets/copy", "POST", {
-        month: key,
-      });
+      const result = await api<{ count: number; alerts: Notice[] }>(
+        "budgets/copy",
+        "POST",
+        { month: key },
+      );
       if (result.count)
         toast.success("Đã sao chép " + result.count + " ngân sách.");
       else toast.info("Không có ngân sách mới để sao chép.");
+      alertToasts(result.alerts);
       await client.invalidateQueries();
     } catch (error) {
       errorToast(error);
@@ -214,7 +218,7 @@ export function Budgets() {
               setBusy(true);
               const data = new FormData(e.currentTarget);
               try {
-                await api(
+                const result = await api<{ alerts: Notice[] }>(
                   "budgets" + (item ? "/" + item.id : ""),
                   item ? "PATCH" : "POST",
                   {
@@ -227,6 +231,7 @@ export function Budgets() {
                   },
                 );
                 toast.success("Đã lưu ngân sách.");
+                alertToasts(result.alerts);
                 setEditing(null);
                 await client.invalidateQueries();
               } catch (error) {

@@ -10,6 +10,7 @@ import {
   pagination,
   password,
   role,
+  textMatcher,
 } from "./validation";
 
 export async function adminUsers(
@@ -36,18 +37,40 @@ export async function adminUsers(
     const where: Prisma.UserWhereInput = {
       role: selectedRole,
       isActive: active === undefined ? undefined : active === "true",
-      OR: q
-        ? [{ fullName: { contains: q } }, { email: { contains: q } }]
-        : undefined,
     };
+    const orderBy: Prisma.UserOrderByWithRelationInput[] = [
+      { createdAt: "desc" },
+      { id: "desc" },
+    ];
+    const select = {
+      ...publicUser,
+      _count: { select: { transactions: true } },
+    } satisfies Prisma.UserSelect;
+    const offset = (page - 1) * size;
+    if (q) {
+      const search = textMatcher(q);
+      return db.$transaction(async (tx) => {
+        const candidates = await tx.user.findMany({
+          where,
+          select: { id: true, fullName: true, email: true },
+          orderBy,
+        });
+        const matches = candidates.filter(
+          (user) => search(user.fullName) || search(user.email),
+        );
+        const ids = matches.slice(offset, offset + size).map(({ id }) => id);
+        const items = ids.length
+          ? await tx.user.findMany({
+              where: { id: { in: ids } },
+              select,
+              orderBy,
+            })
+          : [];
+        return { items, total: matches.length, page, size };
+      });
+    }
     const [items, total] = await db.$transaction([
-      db.user.findMany({
-        where,
-        select: { ...publicUser, _count: { select: { transactions: true } } },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        skip: (page - 1) * size,
-        take: size,
-      }),
+      db.user.findMany({ where, select, orderBy, skip: offset, take: size }),
       db.user.count({ where }),
     ]);
     return { items, total, page, size };
