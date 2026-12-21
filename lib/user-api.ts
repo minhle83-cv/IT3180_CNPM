@@ -12,6 +12,7 @@ import {
   monthKey,
   note,
   pagination,
+  textMatcher,
   transactionInput,
 } from "./validation";
 
@@ -56,17 +57,15 @@ export async function transactionApi(
     const offset = (page - 1) * size;
 
     if (q) {
-      const literal = q.normalize().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const search = new RegExp(literal, "iu");
+      const search = textMatcher(q);
       return db.$transaction(async (tx) => {
-        // SQLite's text matching handles case only for ASCII.
         const candidates = await tx.transaction.findMany({
           where: { ...where, note: { not: null } },
           select: { id: true, note: true },
           orderBy,
         });
         const matches = candidates.filter(
-          ({ note }) => note !== null && search.test(note.normalize()),
+          ({ note }) => note !== null && search(note),
         );
         const ids = matches.slice(offset, offset + size).map(({ id }) => id);
         const items = ids.length
@@ -180,7 +179,10 @@ export async function budgetApi(
           limitAmount,
         }));
       if (items.length) await tx.budget.createMany({ data: items });
-      return { count: items.length };
+      return {
+        count: items.length,
+        alerts: items.length ? await checkAlerts(tx, userId, key) : [],
+      };
     });
   }
   if (
@@ -207,9 +209,10 @@ export async function budgetApi(
         }))
       )
         fail(400, "CATEGORY", "Hãy chọn danh mục chi hợp lệ.");
-      return id
-        ? tx.budget.update({ where: { id, userId }, data })
-        : tx.budget.create({ data: { ...data, userId } });
+      const item = id
+        ? await tx.budget.update({ where: { id, userId }, data })
+        : await tx.budget.create({ data: { ...data, userId } });
+      return { item, alerts: await checkAlerts(tx, userId, data.month) };
     });
   }
   return fail(405, "METHOD", "Phương thức chưa được hỗ trợ.");
