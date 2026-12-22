@@ -1,11 +1,19 @@
 package com.fintrack.transaction;
 
 import com.fintrack.common.dto.ApiResponse;
+import com.fintrack.common.dto.TxnType;
 import com.fintrack.common.security.AuthUser;
 import com.fintrack.transaction.dto.TransactionChangeResponse;
 import com.fintrack.transaction.dto.TransactionRequest;
+import com.fintrack.transaction.dto.TransactionPage;
 import com.fintrack.transaction.dto.TransactionResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,6 +34,22 @@ class TransactionController {
 
     TransactionController(TransactionService service) {
         this.service = service;
+    }
+
+    @GetMapping
+    ApiResponse<TransactionPage> list(
+            @AuthenticationPrincipal AuthUser user,
+            @RequestParam(required = false) @Min(1) @Max(12) Integer month,
+            @RequestParam(required = false) @Min(1) @Max(9999) Integer year,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to,
+            @RequestParam(required = false) TxnType type,
+            @RequestParam(required = false) @Positive Long categoryId,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        var filter = new TransactionFilter(month, year, from, to, type, categoryId, q);
+        return ApiResponse.of(service.list(user.id(), filter, page, size));
     }
 
     @GetMapping("/{id}")

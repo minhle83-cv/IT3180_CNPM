@@ -7,12 +7,41 @@ import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+
+    String FILTERED = """
+            from Transaction t
+            where t.userId = :userId
+              and (:start is null or t.txnDate >= :start)
+              and (:end is null or t.txnDate <= :end)
+              and (:type is null or t.type = :type)
+              and (:categoryId is null or t.categoryId = :categoryId)
+              and (:pattern is null or t.note like :pattern escape '!')
+            """;
+
+    @Query("select t " + FILTERED + " order by t.txnDate desc, t.id desc")
+    List<Transaction> findFiltered(long userId, LocalDate start, LocalDate end,
+            TxnType type, Long categoryId, String pattern, Pageable pageable);
+
+    @Query("""
+            select count(t) as totalItems,
+                   coalesce(sum(case when t.type = INCOME then t.amount else 0 end), 0) as income,
+                   coalesce(sum(case when t.type = EXPENSE then t.amount else 0 end), 0) as expense
+            """ + FILTERED)
+    FilteredSummary summarizeFiltered(long userId, LocalDate start, LocalDate end,
+            TxnType type, Long categoryId, String pattern);
+
+    interface FilteredSummary {
+        long getTotalItems();
+        long getIncome();
+        long getExpense();
+    }
 
     Optional<Transaction> findByIdAndUserId(long id, long userId);
 

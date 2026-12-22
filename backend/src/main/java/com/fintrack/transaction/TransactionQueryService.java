@@ -52,11 +52,8 @@ public class TransactionQueryService {
 
     /** Danh mục hay dùng nhất trong các giao dịch cũ có ghi chú chứa từ khóa. */
     public Optional<Long> topCategoryByNote(long userId, TxnType type, String note) {
-        if (note == null || note.isBlank()) {
-            return Optional.empty();
-        }
-        String keyword = note.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        return repository.topCategoryByNote(userId, type.name(), "%" + keyword + "%");
+        String pattern = TransactionFilter.notePattern(note);
+        return pattern == null ? Optional.empty() : repository.topCategoryByNote(userId, type.name(), pattern);
     }
 
     public long countByUser(long userId) {

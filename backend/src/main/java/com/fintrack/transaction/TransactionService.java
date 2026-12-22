@@ -10,12 +10,17 @@ import com.fintrack.common.event.TransactionChangedEvent;
 import com.fintrack.common.exception.AppException;
 import com.fintrack.transaction.dto.TransactionChangeResponse;
 import com.fintrack.transaction.dto.TransactionRequest;
+import com.fintrack.transaction.dto.TransactionPage;
 import com.fintrack.transaction.dto.TransactionResponse;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +37,26 @@ class TransactionService {
         this.categories = categories;
         this.events = events;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    TransactionPage list(long userId, TransactionFilter filter, int page, int size) {
+        var dates = filter.resolveDates(LocalDate.now(clock).getYear());
+        String pattern = TransactionFilter.notePattern(filter.query());
+        var pageable = PageRequest.of(page, size);
+        var summary = repository.summarizeFiltered(userId, dates.from(), dates.to(), filter.type(),
+                filter.categoryId(), pattern);
+        List<Transaction> rows = pageable.getOffset() >= summary.getTotalItems()
+                ? List.of()
+                : repository.findFiltered(userId, dates.from(), dates.to(), filter.type(), filter.categoryId(),
+                        pattern, pageable);
+        var categoryIds = rows.stream().map(Transaction::getCategoryId).distinct().toList();
+        var byId = categories.getByIds(categoryIds);
+        var items = rows.stream()
+                .map(row -> TransactionResponse.from(row, CategoryRef.from(requireCategory(byId.get(row.getCategoryId())))))
+                .toList();
+        return TransactionPage.from(new PageImpl<>(items, pageable, summary.getTotalItems()),
+                summary.getIncome(), summary.getExpense());
     }
 
     @Transactional(readOnly = true)
@@ -86,7 +111,10 @@ class TransactionService {
     }
 
     private Category existingCategory(long id) {
-        Category category = categories.getByIds(List.of(id)).get(id);
+        return requireCategory(categories.getByIds(List.of(id)).get(id));
+    }
+
+    private static Category requireCategory(Category category) {
         if (category == null) {
             throw AppException.notFound();
         }
