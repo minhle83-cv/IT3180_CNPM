@@ -3,14 +3,22 @@ package com.fintrack.transaction;
 import com.fintrack.common.dto.TxnType;
 import com.fintrack.transaction.dto.CategorySum;
 import com.fintrack.transaction.dto.Totals;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+
+    Optional<Transaction> findByIdAndUserId(long id, long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Transaction t where t.id = :id and t.userId = :userId")
+    Optional<Transaction> findOwnedForUpdate(long id, long userId);
 
     @Query("""
             select coalesce(sum(t.amount), 0) from Transaction t
