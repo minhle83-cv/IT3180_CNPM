@@ -68,6 +68,7 @@ class BudgetIntegrationTest extends IntegrationTest {
         var user = createUser("budget-owner@example.com");
         long food = systemCategoryId("Ăn uống", "EXPENSE");
         when(categories.getUsable(user.getId(), food)).thenReturn(category(food, TxnType.EXPENSE, false));
+        when(categories.getByIds(Set.of(food))).thenReturn(Map.of(food, category(food, TxnType.EXPENSE, false)));
         when(transactions.sumExpense(user.getId(), JANUARY, food)).thenReturn(825L);
 
         mvc.perform(post(BUDGETS).header("Authorization", bearer(user)).contentType(MediaType.APPLICATION_JSON)
@@ -77,7 +78,9 @@ class BudgetIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.budget.spent").value(825))
                 .andExpect(jsonPath("$.data.budget.remaining").value(175))
                 .andExpect(jsonPath("$.data.budget.percent").value(82))
-                .andExpect(jsonPath("$.data.budget.level").value("NEAR"));
+                .andExpect(jsonPath("$.data.budget.level").value("NEAR"))
+                .andExpect(jsonPath("$.data.alerts[0].level").value("NEAR"))
+                .andExpect(jsonPath("$.data.alerts[0].categoryName").value("Danh mục thử"));
         verify(alerts).check(user.getId(), Set.of(new BudgetKey(2026, 1, food)));
     }
 
@@ -167,7 +170,7 @@ class BudgetIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.budget.limitAmount").value(900))
                 .andExpect(jsonPath("$.data.budget.category.id").value(food))
                 .andExpect(jsonPath("$.data.budget.level").value("OVER"))
-                .andExpect(jsonPath("$.data.alerts").isEmpty());
+                .andExpect(jsonPath("$.data.alerts[0].level").value("OVER"));
         verify(alerts).check(user.getId(), Set.of(new BudgetKey(2026, 1, food)));
     }
 

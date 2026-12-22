@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -53,12 +54,14 @@ public class BudgetService {
         return responses(userId, period, budgets, loadCategories(budgets));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BudgetResponse.Change create(long userId, YearMonth period, Long categoryId, long limitAmount) {
         Category category = categoryId == null ? null : categories.getUsable(userId, categoryId);
         if (category != null && category.getType() != TxnType.EXPENSE) {
             throw AppException.conflict("CATEGORY_TYPE_MISMATCH", "Chỉ có thể đặt ngân sách cho danh mục chi");
         }
+        // Khóa ngân sách hiện có trước INSERT để cùng thứ tự với kiểm tra cảnh báo.
+        repository.lockForAlert(userId, period.getYear(), period.getMonthValue(), Set.of(categoryKey(categoryId)));
         if (repository.existsByUserIdAndYearAndMonthAndCategoryId(
                 userId, period.getYear(), period.getMonthValue(), categoryId)) {
             throw budgetExists();
@@ -80,9 +83,12 @@ public class BudgetService {
         return change(userId, period, budget, category);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BudgetResponse.Change update(long userId, long id, long limitAmount) {
-        Budget budget = ownedBudget(userId, id);
+        // Chỉ đọc thông tin xác định phạm vi. Nạp entity sau khi đã khóa để lấy mức mới nhất.
+        var scope = repository.findScopeByIdAndUserId(id, userId).orElseThrow(AppException::notFound);
+        Budget budget = repository.lockForAlert(userId, scope.getYear(), scope.getMonth(), Set.of(categoryKey(scope.getCategoryId())))
+                .stream().filter(candidate -> candidate.getId() == id).findFirst().orElseThrow(AppException::notFound);
         budget.setLimitAmount(limitAmount);
         Category category = categoryFor(budget, loadCategories(List.of(budget)));
         return change(userId, YearMonth.of(budget.getYear(), budget.getMonth()), budget, category);
@@ -93,19 +99,24 @@ public class BudgetService {
         repository.delete(ownedBudget(userId, id));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BudgetResponse.Copy copy(long userId, YearMonth target) {
         YearMonth previous = target.minusMonths(1);
         List<Budget> sources = repository.findForMonth(userId, previous.getYear(), previous.getMonthValue());
         Map<Long, Category> sourceCategories = loadCategories(sources);
+        List<Budget> candidates = sources.stream()
+                .filter(source -> source.getCategoryId() == null || isCopyable(sourceCategories.get(source.getCategoryId())))
+                .toList();
+        if (candidates.isEmpty()) {
+            return new BudgetResponse.Copy(List.of(), List.of());
+        }
+        Set<Long> candidateKeys = candidates.stream().map(source -> categoryKey(source.getCategoryId()))
+                .collect(Collectors.toSet());
+        repository.lockForAlert(userId, target.getYear(), target.getMonthValue(), candidateKeys);
         Set<Long> copiedCategories = new HashSet<>();
-        for (Budget source : sources) {
-            Long categoryId = source.getCategoryId();
-            if (categoryId != null && !isCopyable(sourceCategories.get(categoryId))) {
-                continue;
-            }
+        for (Budget source : candidates) {
             if (repository.copyIfMissing(userId, source.getId(), target.getYear(), target.getMonthValue()) == 1) {
-                copiedCategories.add(categoryId);
+                copiedCategories.add(source.getCategoryId());
             }
         }
         if (copiedCategories.isEmpty()) {
@@ -158,7 +169,11 @@ public class BudgetService {
     }
 
     private static BudgetKey key(YearMonth period, Long categoryId) {
-        return new BudgetKey(period.getYear(), period.getMonthValue(), categoryId == null ? TOTAL_CATEGORY_KEY : categoryId);
+        return new BudgetKey(period.getYear(), period.getMonthValue(), categoryKey(categoryId));
+    }
+
+    private static long categoryKey(Long categoryId) {
+        return categoryId == null ? TOTAL_CATEGORY_KEY : categoryId;
     }
 
     private static AppException budgetExists() {

@@ -2,6 +2,7 @@ package com.fintrack.budget;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
 import com.fintrack.common.security.JwtService;
 import com.fintrack.common.security.Role;
@@ -11,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.YearMonth;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -33,6 +35,7 @@ class BudgetHttpSmokeTest {
     private static final String BUDGETS = "/api/budgets";
     private static final String CREATE = "{\"month\":1,\"year\":2026,\"limitAmount\":1000}";
     private static final String COPY = "{\"month\":2,\"year\":2026}";
+    private static final String NOTIFICATIONS = "/api/notifications";
 
     @LocalServerPort private int port;
     @Autowired private JdbcTemplate jdbc;
@@ -59,10 +62,12 @@ class BudgetHttpSmokeTest {
         if (email == null) {
             return;
         }
+        jdbc.update("DELETE FROM notifications WHERE user_id = (SELECT id FROM users WHERE email = ?)", email);
         jdbc.update("DELETE FROM budgets WHERE user_id = (SELECT id FROM users WHERE email = ?)", email);
         jdbc.update("DELETE FROM users WHERE email = ?", email);
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Integer.class, email));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM budgets WHERE user_id = ?", Integer.class, userId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = ?", Integer.class, userId));
     }
 
     @Test
@@ -116,6 +121,57 @@ class BudgetHttpSmokeTest {
             assertEquals(2, jdbc.queryForObject(
                     "SELECT COUNT(*) FROM budgets WHERE user_id = ? AND category_id IS NULL", Integer.class, userId));
         }
+    }
+
+    @Test
+    void alertTransitionsAndNotificationsThroughHttp() throws Exception {
+        when(transactions.sumExpense(userId, YearMonth.of(2026, 1), null)).thenReturn(800L);
+        when(transactions.sumExpense(userId, YearMonth.of(2026, 2), null)).thenReturn(800L);
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            var created = request(http, "POST", BUDGETS, CREATE);
+            assertEquals(201, created.statusCode());
+            long id = body(created).at("/data/budget/id").longValue();
+            assertEquals("NEAR", body(created).at("/data/alerts/0/level").asString());
+            assertUnread(http, 1);
+
+            var unchanged = request(http, "PUT", BUDGETS + "/" + id, "{\"limitAmount\":1000}");
+            assertEquals(200, unchanged.statusCode());
+            assertEquals(0, body(unchanged).at("/data/alerts").size());
+            assertUnread(http, 1);
+
+            var lowerLevel = request(http, "PUT", BUDGETS + "/" + id, "{\"limitAmount\":2000}");
+            assertEquals(200, lowerLevel.statusCode());
+            assertEquals("NORMAL", body(lowerLevel).at("/data/budget/level").asString());
+            assertEquals(0, body(lowerLevel).at("/data/alerts").size());
+            assertUnread(http, 1);
+
+            var atLimit = request(http, "PUT", BUDGETS + "/" + id, "{\"limitAmount\":800}");
+            assertEquals(200, atLimit.statusCode());
+            assertEquals("OVER", body(atLimit).at("/data/alerts/0/level").asString());
+            assertUnread(http, 2);
+
+            var copied = request(http, "POST", BUDGETS + "/copy", COPY);
+            assertEquals(201, copied.statusCode());
+            assertEquals("OVER", body(copied).at("/data/alerts/0/level").asString());
+            assertEquals(body(copied).at("/data/budgets/0/id").longValue(),
+                    body(copied).at("/data/alerts/0/budgetId").longValue());
+            var retry = request(http, "POST", BUDGETS + "/copy", COPY);
+            assertEquals(201, retry.statusCode());
+            assertEquals(0, body(retry).at("/data/alerts").size());
+            assertUnread(http, 3);
+
+            var listed = request(http, "GET", NOTIFICATIONS + "?unreadOnly=true", null);
+            assertEquals(200, listed.statusCode());
+            assertEquals("BUDGET_OVER", body(listed).at("/data/items/0/type").asString());
+            assertEquals("BUDGET_OVER", body(listed).at("/data/items/1/type").asString());
+            assertEquals("BUDGET_NEAR", body(listed).at("/data/items/2/type").asString());
+        }
+    }
+
+    private void assertUnread(HttpClient http, int expected) throws Exception {
+        var result = request(http, "GET", NOTIFICATIONS + "/unread-count", null);
+        assertEquals(200, result.statusCode());
+        assertEquals(expected, body(result).at("/data/count").intValue());
     }
 
     private HttpResponse<String> request(HttpClient client, String method, String path, String payload) throws Exception {
