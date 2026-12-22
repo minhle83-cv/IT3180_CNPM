@@ -116,9 +116,32 @@ public class UserService implements AuthUserLoader {
         user.setLockedUntil(null);
     }
 
-    /** Tăng token_version để mọi token cũ mất hiệu lực. */
+    @Transactional
+    public User updateProfile(long userId, String fullName, int alertThreshold) {
+        User user = getById(userId);
+        user.setFullName(fullName.strip());
+        user.setAlertThreshold(alertThreshold);
+        return user;
+    }
+
+    /** Người dùng tự đổi mật khẩu, phải nhập đúng mật khẩu hiện tại. */
+    @Transactional
+    public User changeOwnPassword(long userId, String currentPassword, String newPassword) {
+        if (!passwordEncoder.matches(currentPassword, getById(userId).getPasswordHash())) {
+            throw AppException.conflict("WRONG_PASSWORD", "Mật khẩu hiện tại chưa đúng");
+        }
+        return changePassword(userId, newPassword);
+    }
+
+    /** Đặt mật khẩu mới và tăng token_version để mọi token cũ mất hiệu lực. */
+    @Transactional
     public User changePassword(long userId, String rawPassword) {
-        throw new UnsupportedOperationException("Chưa viết: Công phụ trách");
+        User user = getById(userId);
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        user.setFailedLoginCount(0);
+        user.setLockedUntil(null);
+        return user;
     }
 
     public Page<User> search(String q, UserStatus status, Pageable pageable) {
