@@ -38,7 +38,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     /** API đăng nhập bỏ qua token cũ mà trình duyệt có thể còn gửi kèm. */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getServletPath().startsWith("/api/auth/");
+        return request.getRequestURI().startsWith("/api/auth/");
     }
 
     @Override

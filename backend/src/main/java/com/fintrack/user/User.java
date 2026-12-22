@@ -124,4 +124,9 @@ public class User {
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
+
+    /** Đang trong thời gian khóa tạm do sai mật khẩu nhiều lần. Khác với status = LOCKED do quản trị viên đặt. */
+    public boolean isLoginLockedAt(Instant now) {
+        return lockedUntil != null && now.isBefore(lockedUntil);
+    }
 }
