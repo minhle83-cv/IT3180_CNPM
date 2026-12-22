@@ -1,0 +1,26 @@
+# Bí mật
+.env
+.env.*
+!.env.example
+
+# Backend
+backend/target/
+
+# Frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# IDE và hệ điều hành
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Tàn dư của bản Next.js cũ (nhánh main), xóa được khi không cần chạy bản cũ
+/.next/
+/next-env.d.ts
+/prisma/
+
+# Ghi chú riêng trên máy
+PROGRESS.md
