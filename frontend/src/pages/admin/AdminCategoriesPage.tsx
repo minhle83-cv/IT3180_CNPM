@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { adminApi } from '../../api/adminApi'
 import FormField, { inputClass } from '../../components/form/FormField'
 import Button from '../../components/ui/Button'
+import CategoryBadge from '../../components/ui/CategoryBadge'
 import CategoryIcon, { categoryIconNames } from '../../components/ui/CategoryIcon'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import EmptyState from '../../components/ui/EmptyState'
@@ -214,7 +215,7 @@ export default function AdminCategoriesPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title="Danh mục hệ thống"
+        title="Danh mục hệ thống" description="Danh mục dùng chung cho mọi người dùng."
         actions={
           <Button onClick={openCreateModal}>
             <Plus size={16} aria-hidden />
@@ -271,9 +272,7 @@ export default function AdminCategoriesPage() {
                   <tr key={category.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                          <CategoryIcon name={category.icon} size={16} />
-                        </span>
+                        <CategoryBadge name={category.icon} size={16} />
                         <span className="font-medium text-slate-900">{category.name}</span>
                         {category.protected && (
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
@@ -319,9 +318,7 @@ export default function AdminCategoriesPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                      <CategoryIcon name={category.icon} size={16} />
-                    </span>
+                    <CategoryBadge name={category.icon} size={16} />
                     <span className="truncate font-medium text-slate-900">{category.name}</span>
                   </div>
                   <span

@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { budgetApi, type BudgetPeriod } from '../../api/budgetApi'
@@ -43,7 +44,7 @@ export default function BudgetsPage() {
 
   return (
     <>
-      <PageHeader title="Ngân sách" />
+      <PageHeader title="Ngân sách" description="Đặt hạn mức chi tiêu và theo dõi theo từng tháng." />
       <form
         aria-label="Chọn kỳ ngân sách"
         noValidate
@@ -163,7 +164,10 @@ function BudgetMonth({ month, year }: BudgetPeriod) {
               setAction({ type: 'copy' })
             }}>Sao chép tháng trước</Button>
           )}
-          <Button onClick={() => setAction({ type: 'create' })}>Tạo ngân sách</Button>
+          <Button onClick={() => setAction({ type: 'create' })}>
+            <Plus size={16} aria-hidden />
+            Tạo ngân sách
+          </Button>
         </div>
       </div>
       {list.status === 'loading' && <Spinner />}
@@ -171,9 +175,9 @@ function BudgetMonth({ month, year }: BudgetPeriod) {
       {list.status === 'ready' && (
         list.budgets.length === 0
           ? <EmptyState message="Tháng này chưa có ngân sách." />
-          : <div className="grid gap-3 sm:grid-cols-2">
+          : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {list.budgets.map((budget) => (
-                <div key={budget.id} className={budget.category ? undefined : 'sm:col-span-2'}>
+                <div key={budget.id} className={budget.category ? undefined : 'col-span-full'}>
                   <BudgetCard
                     budget={budget}
                     onEdit={() => setAction({ type: 'edit', budget })}

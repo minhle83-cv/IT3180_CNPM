@@ -1,4 +1,4 @@
-import { PartyPopper } from 'lucide-react'
+import { PartyPopper, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { goalApi } from '../../api/goalApi'
@@ -89,11 +89,16 @@ export default function GoalsPage() {
     }
   }
 
-  const addButton = <Button onClick={() => setDialog({ kind: 'create' })}>Thêm mục tiêu</Button>
+  const addButton = (
+    <Button onClick={() => setDialog({ kind: 'create' })}>
+      <Plus size={16} aria-hidden />
+      Thêm mục tiêu
+    </Button>
+  )
 
   return (
     <section>
-      <PageHeader title="Mục tiêu tiết kiệm" actions={addButton} />
+      <PageHeader title="Mục tiêu tiết kiệm" description="Theo dõi từng khoản để dành cho những dự định của bạn." actions={addButton} />
 
       {error ? (
         <ErrorState message={error} onRetry={load} />
