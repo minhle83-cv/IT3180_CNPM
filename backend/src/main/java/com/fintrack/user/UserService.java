@@ -11,9 +11,11 @@ import com.fintrack.common.security.UserStatus;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -144,12 +146,26 @@ public class UserService implements AuthUserLoader {
         return user;
     }
 
+    /** Tìm theo họ tên hoặc email. status = null là mọi tài khoản chưa xóa. */
+    @Transactional(readOnly = true)
     public Page<User> search(String q, UserStatus status, Pageable pageable) {
-        throw new UnsupportedOperationException("Chưa viết: Công phụ trách");
+        Set<UserStatus> statuses = status == null ? EnumSet.complementOf(EnumSet.of(UserStatus.DELETED)) : Set.of(status);
+        return userRepository.search(q.strip(), statuses, pageable);
     }
 
+    /** Khóa, mở khóa hoặc xóa mềm (UC12). Filter đọc status ở mỗi request nên có hiệu lực ngay. */
+    @Transactional
     public User changeStatus(long userId, UserStatus status) {
-        throw new UnsupportedOperationException("Chưa viết: Công phụ trách");
+        // Khóa dòng để lệnh mở khóa chạy cùng lúc không làm sống lại tài khoản vừa xóa.
+        User user = userRepository.findForUpdateById(userId).orElseThrow(AppException::notFound);
+        if (user.getRole() == Role.ADMIN) {
+            throw AppException.conflict("CANNOT_MODIFY_ADMIN", "Không thể khóa hoặc xóa quản trị viên");
+        }
+        if (user.getStatus() == UserStatus.DELETED && status != UserStatus.DELETED) {
+            throw AppException.conflict("USER_DELETED", "Tài khoản đã bị xóa");
+        }
+        user.setStatus(status);
+        return user;
     }
 
     /** Không tính tài khoản DELETED. */
