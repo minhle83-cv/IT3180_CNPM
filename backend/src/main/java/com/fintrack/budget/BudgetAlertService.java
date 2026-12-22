@@ -19,6 +19,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** UC08. Thuật toán và các ràng buộc bắt buộc ở ARCHITECTURE.md mục 8.2. */
@@ -56,18 +57,34 @@ public class BudgetAlertService {
         for (var entry : byPeriod.entrySet()) {
             YearMonth period = entry.getKey();
             List<Budget> locked = budgets.lockForAlert(userId, period.getYear(), period.getMonthValue(), entry.getValue());
-            for (Budget budget : locked) {
-                long spent = transactions.sumExpense(userId, period, budget.getCategoryId());
-                AlertLevel level = BudgetProgress.calculate(spent, budget.getLimitAmount(), threshold).level();
-                int change = level.compareTo(budget.getLastAlertLevel());
-                if (change != 0) {
-                    budget.setLastAlertLevel(level);
-                }
-                if (change > 0) {
-                    increases.add(new LevelIncrease(budget, spent));
-                }
+            evaluate(userId, period, threshold, locked, increases);
+        }
+        return notifyIncreases(userId, increases);
+    }
+
+    /** Các dòng đã được khóa hoặc chèn trong cùng transaction tạo ngân sách. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    List<BudgetAlert> checkLocked(long userId, YearMonth period, List<Budget> locked) {
+        List<LevelIncrease> increases = new ArrayList<>();
+        evaluate(userId, period, users.getAlertThreshold(userId), locked, increases);
+        return notifyIncreases(userId, increases);
+    }
+
+    private void evaluate(long userId, YearMonth period, int threshold, List<Budget> locked, List<LevelIncrease> increases) {
+        for (Budget budget : locked) {
+            long spent = transactions.sumExpense(userId, period, budget.getCategoryId());
+            AlertLevel level = BudgetProgress.calculate(spent, budget.getLimitAmount(), threshold).level();
+            int change = level.compareTo(budget.getLastAlertLevel());
+            if (change != 0) {
+                budget.setLastAlertLevel(level);
+            }
+            if (change > 0) {
+                increases.add(new LevelIncrease(budget, spent));
             }
         }
+    }
+
+    private List<BudgetAlert> notifyIncreases(long userId, List<LevelIncrease> increases) {
         Set<Long> categoryIds = increases.stream().map(increase -> increase.budget().getCategoryId())
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, Category> byId = categoryIds.isEmpty() ? Map.of() : categories.getByIds(categoryIds);

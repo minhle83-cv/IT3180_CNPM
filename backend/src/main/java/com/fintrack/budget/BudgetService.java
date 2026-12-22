@@ -12,6 +12,7 @@ import com.fintrack.transaction.TransactionQueryService;
 import com.fintrack.user.UserService;
 import java.sql.SQLException;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +62,8 @@ public class BudgetService {
             throw AppException.conflict("CATEGORY_TYPE_MISMATCH", "Chỉ có thể đặt ngân sách cho danh mục chi");
         }
         // Khóa ngân sách hiện có trước INSERT để cùng thứ tự với kiểm tra cảnh báo.
-        repository.lockForAlert(userId, period.getYear(), period.getMonthValue(), Set.of(categoryKey(categoryId)));
+        List<Budget> locked = repository.lockForAlert(userId, period.getYear(), period.getMonthValue(),
+                Set.of(categoryKey(categoryId)));
         if (repository.existsByUserIdAndYearAndMonthAndCategoryId(
                 userId, period.getYear(), period.getMonthValue(), categoryId)) {
             throw budgetExists();
@@ -80,7 +82,10 @@ public class BudgetService {
             }
             throw ex;
         }
-        return change(userId, period, budget, category);
+        // INSERT đã khóa dòng mới. Quét FOR UPDATE lần nữa có thể chờ dòng đang chèn trùng.
+        List<Budget> affected = new ArrayList<>(locked);
+        affected.add(budget);
+        return change(userId, period, budget, category, alerts.checkLocked(userId, period, affected));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -91,7 +96,8 @@ public class BudgetService {
                 .stream().filter(candidate -> candidate.getId() == id).findFirst().orElseThrow(AppException::notFound);
         budget.setLimitAmount(limitAmount);
         Category category = categoryFor(budget, loadCategories(List.of(budget)));
-        return change(userId, YearMonth.of(budget.getYear(), budget.getMonth()), budget, category);
+        YearMonth period = YearMonth.of(budget.getYear(), budget.getMonth());
+        return change(userId, period, budget, category, alerts.check(userId, Set.of(key(period, budget.getCategoryId()))));
     }
 
     @Transactional
@@ -131,8 +137,8 @@ public class BudgetService {
         return new BudgetResponse.Copy(responses(userId, target, copied, sourceCategories), newAlerts);
     }
 
-    private BudgetResponse.Change change(long userId, YearMonth period, Budget budget, Category category) {
-        List<BudgetAlert> newAlerts = alerts.check(userId, Set.of(key(period, budget.getCategoryId())));
+    private BudgetResponse.Change change(long userId, YearMonth period, Budget budget, Category category,
+            List<BudgetAlert> newAlerts) {
         return new BudgetResponse.Change(
                 response(userId, period, budget, category, users.getAlertThreshold(userId)), newAlerts);
     }

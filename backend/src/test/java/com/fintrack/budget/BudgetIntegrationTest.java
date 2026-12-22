@@ -4,6 +4,8 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -60,7 +62,8 @@ class BudgetIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.budget.limitAmount").value(999_999_999_999L))
                 .andExpect(jsonPath("$.data.budget.level").value("NORMAL"))
                 .andExpect(jsonPath("$.data.alerts").isEmpty());
-        verify(alerts).check(user.getId(), Set.of(new BudgetKey(2026, 1, 0)));
+        verify(alerts).checkLocked(eq(user.getId()), eq(JANUARY), argThat(locked ->
+                locked.size() == 1 && locked.getFirst().getCategoryId() == null && locked.getFirst().getId() != null));
     }
 
     @Test
@@ -81,7 +84,28 @@ class BudgetIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.budget.level").value("NEAR"))
                 .andExpect(jsonPath("$.data.alerts[0].level").value("NEAR"))
                 .andExpect(jsonPath("$.data.alerts[0].categoryName").value("Danh mục thử"));
-        verify(alerts).check(user.getId(), Set.of(new BudgetKey(2026, 1, food)));
+        verify(alerts).checkLocked(eq(user.getId()), eq(JANUARY), argThat(locked ->
+                locked.size() == 1 && locked.getFirst().getCategoryId() == food));
+    }
+
+    @Test
+    void creatingCategoryBudgetAlsoChecksTheAlreadyLockedTotal() throws Exception {
+        var user = createUser("budget-owner@example.com");
+        long food = systemCategoryId("Ăn uống", "EXPENSE");
+        long total = insert(user.getId(), null, 2026, 1, 1000);
+        Category expense = category(food, TxnType.EXPENSE, false);
+        when(categories.getUsable(user.getId(), food)).thenReturn(expense);
+        when(categories.getByIds(Set.of(food))).thenReturn(Map.of(food, expense));
+        when(transactions.sumExpense(user.getId(), JANUARY, food)).thenReturn(800L);
+        when(transactions.sumExpense(user.getId(), JANUARY, null)).thenReturn(1000L);
+
+        mvc.perform(post(BUDGETS).header("Authorization", bearer(user)).contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody(food, 1000)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.alerts.length()").value(2))
+                .andExpect(jsonPath("$.data.alerts[0].budgetId").value(total))
+                .andExpect(jsonPath("$.data.alerts[0].level").value("OVER"))
+                .andExpect(jsonPath("$.data.alerts[1].level").value("NEAR"));
     }
 
     @ParameterizedTest

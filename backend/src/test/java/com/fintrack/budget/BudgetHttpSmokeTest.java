@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
+import com.fintrack.common.event.BudgetKey;
+import com.fintrack.common.event.TransactionChangedEvent;
 import com.fintrack.common.security.JwtService;
 import com.fintrack.common.security.Role;
 import com.fintrack.transaction.TransactionQueryService;
@@ -12,7 +14,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -22,9 +26,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -41,6 +48,8 @@ class BudgetHttpSmokeTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtService jwt;
     @Autowired private ObjectMapper json;
+    @Autowired private ApplicationEventPublisher events;
+    @Autowired private PlatformTransactionManager transactionManager;
     @MockitoBean private TransactionQueryService transactions;
 
     private String email;
@@ -63,11 +72,13 @@ class BudgetHttpSmokeTest {
             return;
         }
         jdbc.update("DELETE FROM notifications WHERE user_id = (SELECT id FROM users WHERE email = ?)", email);
+        jdbc.update("DELETE FROM transactions WHERE user_id = (SELECT id FROM users WHERE email = ?)", email);
         jdbc.update("DELETE FROM budgets WHERE user_id = (SELECT id FROM users WHERE email = ?)", email);
         jdbc.update("DELETE FROM users WHERE email = ?", email);
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Integer.class, email));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM budgets WHERE user_id = ?", Integer.class, userId));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = ?", Integer.class, userId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM transactions WHERE user_id = ?", Integer.class, userId));
     }
 
     @Test
@@ -165,6 +176,46 @@ class BudgetHttpSmokeTest {
             assertEquals("BUDGET_OVER", body(listed).at("/data/items/0/type").asString());
             assertEquals("BUDGET_OVER", body(listed).at("/data/items/1/type").asString());
             assertEquals("BUDGET_NEAR", body(listed).at("/data/items/2/type").asString());
+        }
+    }
+
+    @Test
+    void transactionEventMakesTheUpdatedBudgetAndNotificationVisibleThroughHttp() throws Exception {
+        YearMonth period = YearMonth.of(2026, 1);
+        when(transactions.sumExpense(userId, period, null)).thenAnswer(invocation -> jdbc.queryForObject("""
+                SELECT COALESCE(SUM(amount), 0) FROM transactions
+                WHERE user_id = ? AND type = 'EXPENSE' AND txn_date >= ? AND txn_date < ?
+                """, Long.class, userId, period.atDay(1), period.plusMonths(1).atDay(1)));
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            var created = request(http, "POST", BUDGETS, CREATE);
+            assertEquals(201, created.statusCode());
+            long budgetId = body(created).at("/data/budget/id").longValue();
+            assertUnread(http, 0);
+
+            long categoryId = jdbc.queryForObject("""
+                    SELECT id FROM categories WHERE user_id IS NULL AND name = 'Ăn uống' AND type = 'EXPENSE'
+                    """, Long.class);
+            var event = new TransactionChangedEvent(userId, Set.of(new BudgetKey(2026, 1, categoryId)));
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                jdbc.update("""
+                        INSERT INTO transactions (user_id, category_id, type, amount, txn_date)
+                        VALUES (?, ?, 'EXPENSE', ?, ?)
+                        """, userId, categoryId, 800, LocalDate.of(2026, 1, 10));
+                events.publishEvent(event);
+                assertEquals(1, event.alerts().size());
+                assertEquals(budgetId, event.alerts().getFirst().budgetId());
+                assertEquals("NEAR", event.alerts().getFirst().level());
+            });
+
+            var listed = request(http, "GET", BUDGETS + "?month=1&year=2026", null);
+            assertEquals(200, listed.statusCode());
+            assertEquals(800L, body(listed).at("/data/0/spent").longValue());
+            assertEquals("NEAR", body(listed).at("/data/0/level").asString());
+            assertUnread(http, 1);
+            var notifications = request(http, "GET", NOTIFICATIONS + "?unreadOnly=true", null);
+            assertEquals(200, notifications.statusCode());
+            assertEquals("BUDGET_NEAR", body(notifications).at("/data/items/0/type").asString());
+            assertEquals(event.alerts().getFirst().message(), body(notifications).at("/data/items/0/message").asString());
         }
     }
 

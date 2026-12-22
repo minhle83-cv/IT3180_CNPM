@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
+import com.fintrack.common.event.BudgetAlert;
 import com.fintrack.common.event.BudgetKey;
+import com.fintrack.common.event.TransactionChangedEvent;
 import com.fintrack.support.IntegrationTest;
 import com.fintrack.transaction.TransactionQueryService;
 import java.sql.SQLException;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,7 +41,7 @@ class BudgetAlertConcurrencyTest extends IntegrationTest {
     private static final Set<BudgetKey> TOTAL = Set.of(new BudgetKey(2026, 1, 0));
     private static final long TIMEOUT_SECONDS = 12;
 
-    @Autowired private BudgetAlertService alerts;
+    @Autowired private ApplicationEventPublisher events;
     @Autowired private BudgetService budgetService;
     @Autowired private PlatformTransactionManager transactionManager;
     @MockitoBean private TransactionQueryService transactions;
@@ -71,7 +74,7 @@ class BudgetAlertConcurrencyTest extends IntegrationTest {
     }
 
     @Test
-    void locksBeforeSummingAndConcurrentTransactionsNotifyOnlyOnce() throws Exception {
+    void concurrentTransactionEventsLockBeforeSummingAndNotifyOnlyOnce() throws Exception {
         var firstHasLock = new CountDownLatch(1);
         var releaseFirst = new CountDownLatch(1);
         var secondHasRead = new CountDownLatch(1);
@@ -90,7 +93,7 @@ class BudgetAlertConcurrencyTest extends IntegrationTest {
         try {
             var first = workers.submit(() -> inTransaction().execute(status -> {
                 addExpense(800);
-                return alerts.check(userId, TOTAL);
+                return publish();
             }));
             await(firstHasLock);
 
@@ -104,7 +107,7 @@ class BudgetAlertConcurrencyTest extends IntegrationTest {
                 addExpense(50);
                 assertEquals(50, sumTestExpenses());
                 secondHasRead.countDown();
-                return alerts.check(userId, TOTAL);
+                return publish();
             }));
             await(secondHasRead);
             releaseFirst.countDown();
@@ -146,12 +149,12 @@ class BudgetAlertConcurrencyTest extends IntegrationTest {
     }
 
     @Test
-    void rollsBackExpenseAlertLevelAndNotificationTogether() {
+    void rollsBackExpenseAlertLevelAndNotificationTogetherAfterPublishing() {
         when(transactions.sumExpense(userId, PERIOD, null)).thenAnswer(invocation -> sumTestExpenses());
 
         inTransaction().executeWithoutResult(status -> {
             addExpense(1000);
-            assertEquals("OVER", alerts.check(userId, TOTAL).getFirst().level());
+            assertEquals("OVER", publish().getFirst().level());
             assertEquals(List.of("BUDGET_OVER"), notificationTypes());
             status.setRollbackOnly();
         });
@@ -159,6 +162,28 @@ class BudgetAlertConcurrencyTest extends IntegrationTest {
         assertEquals(0, sumTestExpenses());
         assertEquals("NORMAL", lastLevel());
         assertTrue(notificationTypes().isEmpty());
+    }
+
+    @Test
+    void listenerFailurePropagatesAndRollsBackThePublisherWrite() {
+        var failure = new IllegalStateException("Không đọc được tổng chi trong test");
+        when(transactions.sumExpense(userId, PERIOD, null)).thenThrow(failure);
+
+        var thrown = assertThrows(IllegalStateException.class, () -> inTransaction().executeWithoutResult(status -> {
+            addExpense(800);
+            publish();
+        }));
+
+        assertEquals(failure, thrown);
+        assertEquals(0, sumTestExpenses());
+        assertEquals("NORMAL", lastLevel());
+        assertTrue(notificationTypes().isEmpty());
+    }
+
+    private List<BudgetAlert> publish() {
+        var event = new TransactionChangedEvent(userId, TOTAL);
+        events.publishEvent(event);
+        return event.alerts();
     }
 
     private TransactionTemplate inTransaction() {
