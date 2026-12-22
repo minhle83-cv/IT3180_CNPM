@@ -23,14 +23,14 @@ export const useNotificationStore = create<NotificationState>()((set, get) => {
     set({ unread: 0 })
   })
 
-  async function changeReadStatus<T>(write: () => Promise<T>, countRead: (result: T) => number) {
+  async function changeReadStatus<T>(write: () => Promise<T>, countRead?: (result: T) => number) {
     const currentSession = session
     // Phản hồi đếm bắt đầu trước thao tác ghi có thể chứa số chưa đọc cũ.
     latestRefresh += 1
     pendingWrites += 1
     try {
       const result = await write()
-      if (currentSession === session) {
+      if (currentSession === session && countRead) {
         set((state) => ({ unread: Math.max(0, state.unread - countRead(result)) }))
       }
       return result
@@ -54,8 +54,8 @@ export const useNotificationStore = create<NotificationState>()((set, get) => {
         // Giữ số đã biết khi yêu cầu đếm tạm thời không thành công.
       }
     },
-    // Trang chỉ gọi cho mục chưa đọc. Lần đếm sau ghi đối chiếu với trạng thái trên máy chủ.
-    markRead: (id) => changeReadStatus(() => notificationApi.markRead(id), (item) => item.read ? 1 : 0),
+    // PATCH một mục trả read=true kể cả khi mục đó đã được đọc từ trước.
+    markRead: (id) => changeReadStatus(() => notificationApi.markRead(id)),
     markAllRead: () => changeReadStatus(notificationApi.markAllRead, ({ updated }) => updated),
   }
 })

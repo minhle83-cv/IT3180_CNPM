@@ -43,7 +43,7 @@ it('giữ phản hồi đếm mới nhất và giữ số cũ khi đếm thất 
   expect(store().unread).toBe(3)
 })
 
-it('giảm số chưa đọc ngay sau khi PATCH thành công và bỏ phản hồi đếm từ trước khi ghi', async () => {
+it('dùng số đếm sau khi PATCH và bỏ phản hồi đếm từ trước khi ghi', async () => {
   const stale = deferred<{ count: number }>()
   const reconciliation = deferred<{ count: number }>()
   vi.mocked(notificationApi.unreadCount)
@@ -55,14 +55,26 @@ it('giảm số chưa đọc ngay sau khi PATCH thành công và bỏ phản h�
   const oldRefresh = store().refresh()
 
   await store().markRead(42)
-  expect(store().unread).toBe(2)
-  stale.resolve({ count: 3 })
+  expect(store().unread).toBe(3)
+  stale.resolve({ count: 6 })
   await oldRefresh
-  expect(store().unread).toBe(2)
+  expect(store().unread).toBe(3)
 
-  reconciliation.resolve({ count: 4 })
+  reconciliation.resolve({ count: 2 })
   await reconciliation.promise
-  expect(store().unread).toBe(4)
+  expect(store().unread).toBe(2)
+})
+
+it('giữ mục còn chưa đọc trên chuông khi PATCH lặp và API đếm lại trả 503', async () => {
+  // Danh sách vẫn cũ, nhưng tab khác đã đọc mục 42. Số đếm 1 chỉ tính mục còn lại.
+  const unavailable = Object.assign(new Error('Service Unavailable'), { response: { status: 503 } })
+  vi.mocked(notificationApi.unreadCount).mockResolvedValueOnce({ count: 1 }).mockRejectedValueOnce(unavailable)
+  vi.mocked(notificationApi.markRead).mockResolvedValueOnce(item)
+  await store().refresh()
+
+  await expect(store().markRead(42)).resolves.toEqual(item)
+  expect(notificationApi.unreadCount).toHaveBeenCalledTimes(2)
+  expect(store().unread).toBe(1)
 })
 
 it('dùng số lượng cập nhật từ máy chủ khi đánh dấu tất cả, kể cả khi gọi lặp', async () => {

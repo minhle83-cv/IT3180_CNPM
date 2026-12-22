@@ -112,13 +112,14 @@ export default async function verifyNotificationsPage(page) {
     })
     await visible(row(1).getByRole('button', { busy: true }))
     unlockWrite()
-    await visible(bell(20))
-    assert(singleCalls === 2, 'Một lần bấm lặp đã gửi nhiều PATCH')
     await visible(row(21))
+    assert(singleCalls === 2, 'Một lần bấm lặp đã gửi nhiều PATCH')
     assert(await row(1).count() === 0, 'Mục đã đọc vẫn tồn tại trong bộ lọc')
     assert(await page.getByRole('navigation', { name: 'Phân trang' }).count() === 0, 'Trang cuối rỗng chưa được xử lý')
+    await visible(bell(21))
     unlockCount()
     holdCount = false
+    await visible(bell(20))
 
     const markAll = button('Đánh dấu tất cả là đã đọc')
     await markAll.click()
