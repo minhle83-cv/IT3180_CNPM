@@ -6,11 +6,14 @@ import com.fintrack.common.dto.PeriodCount;
 import com.fintrack.common.exception.AppException;
 import com.fintrack.common.security.AuthUser;
 import com.fintrack.common.security.AuthUserLoader;
+import com.fintrack.common.security.Role;
 import com.fintrack.common.security.UserStatus;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,9 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService implements AuthUserLoader {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -41,13 +46,42 @@ public class UserService implements AuthUserLoader {
         return getById(userId).getAlertThreshold();
     }
 
+    @Transactional(readOnly = true)
     public Optional<User> findByEmail(String email) {
-        throw new UnsupportedOperationException("Chưa viết: Công phụ trách");
+        return userRepository.findByEmail(normalizeEmail(email));
     }
 
     /** Báo 409 EMAIL_EXISTS nếu email đã có (BR01). */
+    @Transactional
     public User create(String email, String rawPassword, String fullName) {
-        throw new UnsupportedOperationException("Chưa viết: Công phụ trách");
+        return create(email, rawPassword, fullName, Role.USER);
+    }
+
+    /** Trả về false nếu hệ thống đã có quản trị viên. */
+    @Transactional
+    boolean createFirstAdmin(String email, String rawPassword) {
+        if (userRepository.existsByRole(Role.ADMIN)) {
+            return false;
+        }
+        create(email, rawPassword, "Quản trị viên", Role.ADMIN);
+        return true;
+    }
+
+    private User create(String email, String rawPassword, String fullName, Role role) {
+        String normalized = normalizeEmail(email);
+        if (userRepository.existsByEmail(normalized)) {
+            throw AppException.conflict("EMAIL_EXISTS", "Email này đã được đăng ký");
+        }
+        User user = new User();
+        user.setEmail(normalized);
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.setFullName(fullName.strip());
+        user.setRole(role);
+        return userRepository.save(user);
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.strip().toLowerCase(Locale.ROOT);
     }
 
     /** Tăng bộ đếm trong transaction riêng, lần thứ 5 thì khóa 15 phút (BR11). */
