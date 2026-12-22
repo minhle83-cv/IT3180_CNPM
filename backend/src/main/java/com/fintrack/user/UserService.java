@@ -14,8 +14,10 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -169,15 +171,32 @@ public class UserService implements AuthUserLoader {
     }
 
     /** Không tính tài khoản DELETED. */
+    @Transactional(readOnly = true)
     public long countAll() {
-        throw new UnsupportedOperationException("Chưa viết: Công phụ trách");
+        return userRepository.countByStatusNot(UserStatus.DELETED);
     }
 
+    @Transactional(readOnly = true)
     public long countActive() {
-        throw new UnsupportedOperationException("Chưa viết: Công phụ trách");
+        return userRepository.countByStatus(UserStatus.ACTIVE);
     }
 
+    /**
+     * Số tài khoản đăng ký theo từng kỳ, tính cả tài khoản sau đó bị xóa để số liệu cũ không đổi.
+     * Kỳ không có ai đăng ký vẫn trả về với giá trị 0.
+     */
+    @Transactional(readOnly = true)
     public List<PeriodCount> countCreatedByPeriod(Period period, GroupBy groupBy) {
-        throw new UnsupportedOperationException("Chưa viết: Công phụ trách");
+        Instant start = period.from().atStartOfDay(clock.getZone()).toInstant();
+        Instant end = period.to().plusDays(1).atStartOfDay(clock.getZone()).toInstant();
+        boolean byDay = groupBy == GroupBy.DAY;
+        Map<String, Long> counts = userRepository.countCreated(start, end, byDay ? "%Y-%m-%d" : "%Y-%m").stream()
+                .collect(Collectors.toMap(UserRepository.CreatedCount::getPeriod, UserRepository.CreatedCount::getTotal));
+        // LocalDate in ra yyyy-MM-dd, 7 ký tự đầu là yyyy-MM.
+        return period.from().datesUntil(period.to().plusDays(1))
+                .map(date -> byDay ? date.toString() : date.toString().substring(0, 7))
+                .distinct()
+                .map(label -> new PeriodCount(label, counts.getOrDefault(label, 0L)))
+                .toList();
     }
 }

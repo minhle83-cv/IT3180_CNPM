@@ -176,4 +176,4 @@ Sai vai trò → 403 `FORBIDDEN`. Không API nào trả ghi chú hay từng giao
 | GET | `/admin/reports` | `from, to, groupBy` | `{ period, newUsers, transactionCount, totalIncome, totalExpense }[]` | — |
 | GET | `/admin/reports/export` | như trên | file CSV UTF-8 có BOM, `text/csv` | — |
 
-Mặc định danh sách người dùng không gồm `DELETED`; lọc `status=DELETED` để xem. `totalUsers` không tính `DELETED`. Frontend tải CSV qua Axios (`responseType: 'blob'`) vì link thường không gửi được token.
+Mặc định danh sách người dùng không gồm `DELETED`; lọc `status=DELETED` để xem. `totalUsers` không tính `DELETED`. Báo cáo: `from`, `to`, `groupBy` bắt buộc, `from <= to`, tối đa 366 ngày; `newUsers` tính cả tài khoản sau đó bị xóa. Frontend tải CSV qua Axios (`responseType: 'blob'`) vì link thường không gửi được token.
