@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { validateLogin, validateRegister } from './authValidation'
+import {
+  validateChangePassword,
+  validateForgotPassword,
+  validateLogin,
+  validateProfile,
+  validateRegister,
+  validateResetPassword,
+} from './authValidation'
 
 describe('validateLogin', () => {
   it('chấp nhận thông tin hợp lệ', () => {
@@ -59,5 +66,72 @@ describe('validateRegister', () => {
   it('báo lỗi khi xác nhận mật khẩu không khớp hoặc trống', () => {
     expect(validateRegister({ ...valid, confirmPassword: '' }).confirmPassword).toBeDefined()
     expect(validateRegister({ ...valid, confirmPassword: 'Password2' }).confirmPassword).toBeDefined()
+  })
+})
+
+describe('validateForgotPassword', () => {
+  it('chấp nhận email hợp lệ', () => {
+    expect(validateForgotPassword({ email: 'truc@fintrack.local' })).toEqual({})
+  })
+
+  it('báo lỗi email trống, sai định dạng hoặc quá 150 ký tự', () => {
+    expect(validateForgotPassword({ email: '  ' }).email).toBeDefined()
+    expect(validateForgotPassword({ email: 'invalid-email' }).email).toBeDefined()
+    expect(validateForgotPassword({ email: `${'a'.repeat(140)}@example.com` }).email).toBeDefined()
+  })
+})
+
+describe('validateResetPassword', () => {
+  it('chấp nhận mật khẩu mới hợp lệ và khớp xác nhận', () => {
+    expect(validateResetPassword({ newPassword: 'NewPassword1', confirmPassword: 'NewPassword1' })).toEqual({})
+  })
+
+  it('báo lỗi mật khẩu mới sai quy tắc BR02 hoặc xác nhận không khớp', () => {
+    expect(validateResetPassword({ newPassword: 'short1', confirmPassword: 'short1' }).newPassword).toBeDefined()
+    expect(validateResetPassword({ newPassword: 'OnlyLetters', confirmPassword: 'OnlyLetters' }).newPassword).toBeDefined()
+    expect(validateResetPassword({ newPassword: 'NewPassword1', confirmPassword: '' }).confirmPassword).toBeDefined()
+    expect(validateResetPassword({ newPassword: 'NewPassword1', confirmPassword: 'OtherPassword1' }).confirmPassword).toBeDefined()
+  })
+})
+
+describe('validateProfile', () => {
+  it('chấp nhận họ tên và ngưỡng hợp lệ', () => {
+    expect(validateProfile({ fullName: 'Nguyễn Thanh Trúc', alertThreshold: '80' })).toEqual({})
+    expect(validateProfile({ fullName: 'An', alertThreshold: '1' })).toEqual({})
+    expect(validateProfile({ fullName: 'Bình', alertThreshold: '99' })).toEqual({})
+  })
+
+  it('báo lỗi họ tên và ngưỡng cảnh báo ngoài phạm vi 1–99 hoặc không nguyên', () => {
+    expect(validateProfile({ fullName: 'A', alertThreshold: '80' }).fullName).toBeDefined()
+    expect(validateProfile({ fullName: 'a'.repeat(101), alertThreshold: '80' }).fullName).toBeDefined()
+    expect(validateProfile({ fullName: 'Trúc', alertThreshold: '' }).alertThreshold).toBeDefined()
+    expect(validateProfile({ fullName: 'Trúc', alertThreshold: '0' }).alertThreshold).toBeDefined()
+    expect(validateProfile({ fullName: 'Trúc', alertThreshold: '100' }).alertThreshold).toBeDefined()
+    expect(validateProfile({ fullName: 'Trúc', alertThreshold: '80.5' }).alertThreshold).toBeDefined()
+    expect(validateProfile({ fullName: 'Trúc', alertThreshold: '-5' }).alertThreshold).toBeDefined()
+    expect(validateProfile({ fullName: 'Trúc', alertThreshold: 'abc' }).alertThreshold).toBeDefined()
+  })
+})
+
+describe('validateChangePassword', () => {
+  it('chấp nhận dữ liệu đổi mật khẩu hợp lệ', () => {
+    expect(
+      validateChangePassword({
+        currentPassword: 'OldPassword1',
+        newPassword: 'NewPassword2',
+        confirmPassword: 'NewPassword2',
+      }),
+    ).toEqual({})
+  })
+
+  it('báo lỗi thiếu mật khẩu hiện tại, mật khẩu mới sai quy tắc hoặc không khớp', () => {
+    const errors = validateChangePassword({
+      currentPassword: '',
+      newPassword: '123',
+      confirmPassword: '456',
+    })
+    expect(errors.currentPassword).toBeDefined()
+    expect(errors.newPassword).toBeDefined()
+    expect(errors.confirmPassword).toBeDefined()
   })
 })
