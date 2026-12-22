@@ -8,6 +8,7 @@ import {
   totals,
 } from "../lib/finance";
 import { dateSeries } from "../lib/stats";
+import { textMatcher } from "../lib/validation";
 
 describe("Ngân sách", () => {
   it.each([
@@ -42,6 +43,16 @@ describe("Thống kê", () => {
       "2027-01-04",
     ]);
     expect(day("2026-12-31T18:00:00Z")).toBe("2027-01-01");
+  });
+});
+describe("Tìm kiếm", () => {
+  it("không phân biệt hoa thường với chữ có dấu và coi ký tự đặc biệt là chữ", () => {
+    expect(textMatcher("đỗ")("Đỗ Quang Hưng")).toBe(true);
+    expect(textMatcher("ĐỖ QUANG")("Đỗ Quang Hưng")).toBe(true);
+    expect(textMatcher("CÀ PHÊ")("Cà phê sáng")).toBe(true);
+    expect(textMatcher("cà phê".normalize("NFD"))("Cà phê")).toBe(true);
+    expect(textMatcher("a.b")("axb")).toBe(false);
+    expect(textMatcher("(")("Quà (sinh nhật)")).toBe(true);
   });
 });
 describe("Mục tiêu", () => {

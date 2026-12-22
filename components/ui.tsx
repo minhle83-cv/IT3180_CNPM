@@ -61,6 +61,11 @@ export async function api<T>(
 export function errorToast(error: unknown) {
   toast.error(error instanceof Error ? error.message : "Đã xảy ra lỗi.");
 }
+export function alertToasts(alerts: { title: string; message: string }[]) {
+  alerts.forEach((alert) =>
+    toast.warning(alert.title, { description: alert.message, duration: 6500 }),
+  );
+}
 export const iconMap = {
   Wallet,
   Gift,

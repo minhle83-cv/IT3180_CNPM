@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { dateLabel, day, vnd } from "@/lib/finance";
 import { transactionInput } from "@/lib/validation";
 import {
+  alertToasts,
   api,
   CategoryIcon,
   Confirm,
@@ -76,12 +77,7 @@ export function TransactionEditor({
             values,
           );
           toast.success(item ? "Đã cập nhật giao dịch." : "Đã thêm giao dịch.");
-          result.alerts.forEach((alert) =>
-            toast.warning(alert.title, {
-              description: alert.message,
-              duration: 6500,
-            }),
-          );
+          alertToasts(result.alerts);
           close();
           await client.invalidateQueries();
         } catch (error) {
@@ -268,6 +264,8 @@ export function Transactions({ initialSearch }: { initialSearch: string }) {
   const [detail, setDetail] = useState<Tx | null>(null);
   const [deleting, setDeleting] = useState<Tx | null>(null);
   const [busy, setBusy] = useState(false);
+  const invalidDateRange =
+    !!filters.from && !!filters.to && filters.from > filters.to;
   const params = new URLSearchParams(
     Object.entries({ ...filters, page: String(page) }).filter(
       ([, value]) => value,
@@ -368,7 +366,20 @@ export function Transactions({ initialSearch }: { initialSearch: string }) {
               type="date"
               value={filters.to}
               onChange={(e) => filter("to", e.target.value)}
+              aria-invalid={invalidDateRange}
+              aria-describedby={
+                invalidDateRange ? "transaction-date-error" : undefined
+              }
             />
+            {invalidDateRange && (
+              <small
+                className="field-error"
+                id="transaction-date-error"
+                role="alert"
+              >
+                Từ ngày phải trước hoặc bằng Đến ngày.
+              </small>
+            )}
           </label>
         </div>
         {!validRange ? (

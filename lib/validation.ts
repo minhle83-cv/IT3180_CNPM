@@ -61,6 +61,12 @@ export const goalInput = z.object({
   deadline: dateKey.nullable(),
   ...appearance,
 });
+// SQLite's LIKE ignores case only for ASCII, so Vietnamese text is matched in JS.
+export function textMatcher(q: string) {
+  const literal = q.normalize().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const search = new RegExp(literal, "iu");
+  return (text: string) => search.test(text.normalize());
+}
 export const pagination = z.object({
   page: z.coerce.number().int().min(1).default(1),
   size: z.coerce.number().int().min(1).max(100).default(12),

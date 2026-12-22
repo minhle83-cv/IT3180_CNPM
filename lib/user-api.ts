@@ -20,6 +20,7 @@ import {
   monthKey,
   note,
   pagination,
+  textMatcher,
   transactionInput,
 } from "./validation";
 
@@ -38,7 +39,11 @@ export async function transactionApi(
         from: dateKey.optional(),
         to: dateKey.optional(),
       })
-      .parse(query);
+      .parse({
+        ...query,
+        from: query.from || undefined,
+        to: query.to || undefined,
+      });
     const { page, size, q, type, categoryId, from, to } = filters;
     if (from && to && from > to)
       fail(400, "RANGE", "Chọn khoảng ngày hợp lệ.");
@@ -173,7 +178,10 @@ export async function budgetApi(
           limitAmount,
         }));
       if (items.length) await tx.budget.createMany({ data: items });
-      return { count: items.length };
+      return {
+        count: items.length,
+        alerts: items.length ? await checkAlerts(tx, userId, key) : [],
+      };
     });
   }
   if (
@@ -200,9 +208,10 @@ export async function budgetApi(
         }))
       )
         fail(400, "CATEGORY", "Hãy chọn danh mục chi hợp lệ.");
-      return id
-        ? tx.budget.update({ where: { id, userId }, data })
-        : tx.budget.create({ data: { ...data, userId } });
+      const item = id
+        ? await tx.budget.update({ where: { id, userId }, data })
+        : await tx.budget.create({ data: { ...data, userId } });
+      return { item, alerts: await checkAlerts(tx, userId, data.month) };
     });
   }
   return fail(405, "METHOD", "Phương thức chưa được hỗ trợ.");
