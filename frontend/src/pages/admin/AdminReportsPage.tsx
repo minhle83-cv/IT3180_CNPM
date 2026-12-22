@@ -148,7 +148,7 @@ export default function AdminReportsPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title="Báo cáo hệ thống"
+        title="Báo cáo hệ thống" description="Số liệu cộng gộp toàn hệ thống."
         actions={
           <Button variant="secondary" loading={exporting} onClick={handleExportCsv}>
             <Download size={16} aria-hidden />

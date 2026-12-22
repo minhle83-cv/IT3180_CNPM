@@ -1,4 +1,4 @@
-import { Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, RotateCcw, Search, Trash2, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { categoryApi } from '../../api/categoryApi'
@@ -9,13 +9,14 @@ import {
 } from '../../api/transactionApi'
 import { inputClass } from '../../components/form/FormField'
 import Button from '../../components/ui/Button'
-import CategoryIcon from '../../components/ui/CategoryIcon'
+import CategoryBadge from '../../components/ui/CategoryBadge'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import EmptyState from '../../components/ui/EmptyState'
 import ErrorState from '../../components/ui/ErrorState'
 import PageHeader from '../../components/ui/PageHeader'
 import Pagination from '../../components/ui/Pagination'
 import Spinner from '../../components/ui/Spinner'
+import StatCard from '../../components/ui/StatCard'
 import type { Category, Transaction, TxnType } from '../../types/common'
 import { getApiError } from '../../utils/apiError'
 import { showBudgetAlerts } from '../../utils/budgetAlerts'
@@ -210,7 +211,7 @@ export default function TransactionsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Giao dịch"
+        title="Giao dịch" description="Theo dõi từng khoản thu và chi của bạn."
         actions={
           <Button onClick={openCreate}>
             <Plus size={16} aria-hidden />
@@ -221,24 +222,14 @@ export default function TransactionsPage() {
 
       {/* Tổng hợp thu chi trên toàn bộ kết quả lọc */}
       <section aria-label="Tổng hợp thu chi" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium text-slate-500">Tổng thu</p>
-          <p className="mt-1 text-lg font-semibold text-income">+{formatMoney(totalIncome)}</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium text-slate-500">Tổng chi</p>
-          <p className="mt-1 text-lg font-semibold text-expense">-{formatMoney(totalExpense)}</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium text-slate-500">Chênh lệch</p>
-          <p
-            className={`mt-1 text-lg font-semibold ${
-              balance > 0 ? 'text-income' : balance < 0 ? 'text-expense' : 'text-slate-900'
-            }`}
-          >
-            {balance > 0 ? `+${formatMoney(balance)}` : formatMoney(balance)}
-          </p>
-        </div>
+        <StatCard label="Tổng thu" icon={ArrowDownLeft} tone="income" value={`+${formatMoney(totalIncome)}`} />
+        <StatCard label="Tổng chi" icon={ArrowUpRight} tone="expense" value={`-${formatMoney(totalExpense)}`} />
+        <StatCard
+          label="Chênh lệch"
+          icon={Wallet}
+          tone={balance > 0 ? 'income' : balance < 0 ? 'expense' : 'neutral'}
+          value={balance > 0 ? `+${formatMoney(balance)}` : formatMoney(balance)}
+        />
       </section>
 
       {/* Bộ lọc */}
@@ -463,9 +454,7 @@ export default function TransactionsPage() {
                     <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatDate(txn.txnDate)}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className="inline-flex items-center gap-2 font-medium text-slate-900">
-                        <span className="flex size-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                          <CategoryIcon name={txn.category.icon} size={15} />
-                        </span>
+                        <CategoryBadge name={txn.category.icon} size={15} />
                         {txn.category.name}
                       </span>
                     </td>
@@ -519,9 +508,7 @@ export default function TransactionsPage() {
               <li key={txn.id} className="rounded-xl border border-slate-200 bg-white p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                      <CategoryIcon name={txn.category.icon} size={18} />
-                    </span>
+                    <CategoryBadge name={txn.category.icon} size={18} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-slate-900">{txn.category.name}</p>
                       <p className="text-xs text-slate-500">{formatDate(txn.txnDate)}</p>

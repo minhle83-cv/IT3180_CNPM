@@ -217,7 +217,7 @@ export default function AdminUsersPage() {
 
   return (
     <section className="space-y-6">
-      <PageHeader title="Quản lý người dùng" />
+      <PageHeader title="Quản lý người dùng" description="Tìm kiếm, khóa, mở khóa và xóa tài khoản." />
 
       <form
         onSubmit={handleSearch}

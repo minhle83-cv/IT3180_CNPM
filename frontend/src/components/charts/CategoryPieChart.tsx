@@ -1,5 +1,6 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import type { CategoryBreakdownItem } from '../../types/report'
+import { formatCompactVnd } from '../../pages/reports/dateRange'
 import { formatMoney } from '../../utils/format'
 import EmptyState from '../ui/EmptyState'
 
@@ -40,8 +41,16 @@ export default function CategoryPieChart({
   }))
 
   return (
-    <div className="space-y-4">
-      <div style={{ width: '100%', height }} aria-label="Biểu đồ tỷ trọng theo danh mục">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+      <div
+        className="relative mx-auto min-w-38 flex-[1_1_9.5rem]"
+        style={{ height }}
+        aria-label="Biểu đồ tỷ trọng theo danh mục"
+      >
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-xs text-slate-500">Tổng</span>
+          <span className="font-bold tabular-nums">{formatCompactVnd(total)}</span>
+        </div>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -50,8 +59,8 @@ export default function CategoryPieChart({
               nameKey="name"
               cx="50%"
               cy="50%"
-              innerRadius={56}
-              outerRadius={88}
+              innerRadius={50}
+              outerRadius={74}
               paddingAngle={2}
             >
               {chartData.map((entry, index) => (
@@ -65,25 +74,18 @@ export default function CategoryPieChart({
         </ResponsiveContainer>
       </div>
 
-      <ul className="grid gap-2 text-sm sm:grid-cols-2">
+      <ul className="min-w-0 flex-[1_1_15rem] text-sm">
         {data.map((item, index) => (
-          <li
-            key={item.category.id}
-            className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span
-                aria-hidden
-                className="size-3 shrink-0 rounded-full"
-                style={{ backgroundColor: PALETTE[index % PALETTE.length] }}
-              />
-              <span className="truncate text-slate-800">{item.category.name}</span>
-            </span>
-            <span className="shrink-0 text-right tabular-nums">
-              <span className="font-medium text-slate-900">{formatMoney(item.amount)}</span>
-              <span className="ml-1.5 text-xs text-slate-500">
-                {item.percent.toFixed(1).replace('.', ',')}%
-              </span>
+          <li key={item.category.id} className="flex items-center gap-2 py-1.5">
+            <span
+              aria-hidden
+              className="size-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: PALETTE[index % PALETTE.length] }}
+            />
+            <span className="min-w-0 flex-1 truncate">{item.category.name}</span>
+            <span className="shrink-0 text-slate-500 tabular-nums">{formatMoney(item.amount)}</span>
+            <span className="w-12 shrink-0 text-right font-semibold tabular-nums">
+              {item.percent.toFixed(1).replace('.', ',')}%
             </span>
           </li>
         ))}

@@ -82,7 +82,7 @@ export default function NotificationsPage() {
   return (
     <>
       <PageHeader
-        title="Thông báo"
+        title="Thông báo" description="Cảnh báo ngân sách và tin về mục tiêu tiết kiệm."
         actions={(
           <Button
             variant="secondary"

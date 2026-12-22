@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { categoryApi } from '../../api/categoryApi'
 import Button from '../../components/ui/Button'
-import CategoryIcon from '../../components/ui/CategoryIcon'
+import CategoryBadge from '../../components/ui/CategoryBadge'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import EmptyState from '../../components/ui/EmptyState'
 import ErrorState from '../../components/ui/ErrorState'
@@ -116,7 +116,7 @@ export default function CategoriesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Danh mục"
+        title="Danh mục" description="Phân loại các khoản thu và chi."
         actions={
           <Button onClick={openCreate}>
             <Plus size={16} aria-hidden />
@@ -198,9 +198,7 @@ export default function CategoriesPage() {
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-brand">
-                          <CategoryIcon name={cat.icon} size={18} />
-                        </span>
+                        <CategoryBadge name={cat.icon} size={18} />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-slate-900">{cat.name}</p>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -280,9 +278,7 @@ export default function CategoriesPage() {
                     className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-600 ring-1 ring-slate-200">
-                        <CategoryIcon name={cat.icon} size={18} />
-                      </span>
+                      <CategoryBadge name={cat.icon} size={18} />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-slate-900">{cat.name}</p>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">

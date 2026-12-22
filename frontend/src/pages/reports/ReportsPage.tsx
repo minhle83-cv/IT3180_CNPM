@@ -5,7 +5,7 @@ import CategoryPieChart from '../../components/charts/CategoryPieChart'
 import IncomeExpenseTrendChart from '../../components/charts/IncomeExpenseTrendChart'
 import { inputClass } from '../../components/form/FormField'
 import Button from '../../components/ui/Button'
-import CategoryIcon from '../../components/ui/CategoryIcon'
+import CategoryBadge from '../../components/ui/CategoryBadge'
 import EmptyState from '../../components/ui/EmptyState'
 import ErrorState from '../../components/ui/ErrorState'
 import PageHeader from '../../components/ui/PageHeader'
@@ -203,7 +203,7 @@ export default function ReportsPage() {
 
   return (
     <section className="space-y-6">
-      <PageHeader title="Báo cáo cá nhân" />
+      <PageHeader title="Báo cáo cá nhân" description="Xem lại thu chi theo khoảng thời gian bạn chọn." />
 
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap gap-2">
@@ -451,9 +451,7 @@ export default function ReportsPage() {
                   {coreData.byCategory.map((item) => (
                     <li key={item.category.id} className="flex items-center justify-between gap-3 px-4 py-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                          <CategoryIcon name={item.category.icon} size={16} />
-                        </span>
+                        <CategoryBadge name={item.category.icon} size={16} />
                         <span className="truncate text-sm font-medium text-slate-900">
                           {item.category.name}
                         </span>

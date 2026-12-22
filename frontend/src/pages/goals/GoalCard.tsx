@@ -1,12 +1,13 @@
+import { History, Pencil, Trash2 } from 'lucide-react'
 import Button from '../../components/ui/Button'
 import type { Goal, GoalStatus } from '../../types/common'
 import { formatDate, formatMoney } from '../../utils/format'
 
 const statusStyles = {
-  IN_PROGRESS: { label: 'Đang thực hiện', badge: 'bg-teal-100 text-teal-900', bar: 'bg-brand' },
-  COMPLETED: { label: 'Hoàn thành', badge: 'bg-green-100 text-green-800', bar: 'bg-income' },
-  OVERDUE: { label: 'Quá hạn', badge: 'bg-red-100 text-red-800', bar: 'bg-expense' },
-} satisfies Record<GoalStatus, { label: string; badge: string; bar: string }>
+  IN_PROGRESS: { label: 'Đang thực hiện', badge: 'bg-teal-100 text-teal-900', ring: 'stroke-brand' },
+  COMPLETED: { label: 'Hoàn thành', badge: 'bg-green-100 text-green-800', ring: 'stroke-income' },
+  OVERDUE: { label: 'Quá hạn', badge: 'bg-red-100 text-red-800', ring: 'stroke-expense' },
+} satisfies Record<GoalStatus, { label: string; badge: string; ring: string }>
 
 type Props = {
   goal: Goal
@@ -24,7 +25,7 @@ export default function GoalCard({ goal, onDeposit, onHistory, onEdit, onDelete 
   return (
     <article
       aria-labelledby={`goal-${goal.id}`}
-      className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4"
+      className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
     >
       <div className="flex items-start justify-between gap-2">
         <h2 id={`goal-${goal.id}`} className="min-w-0 font-semibold wrap-anywhere">
@@ -33,22 +34,37 @@ export default function GoalCard({ goal, onDeposit, onHistory, onEdit, onDelete 
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${status.badge}`}>{status.label}</span>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-        <p>
-          <strong>{formatMoney(goal.currentAmount)}</strong>{' '}
-          <span className="text-slate-600">/ {formatMoney(goal.targetAmount)}</span>
-        </p>
-        <span className="font-medium tabular-nums">{goal.percent}%</span>
-      </div>
       <div
         role="progressbar"
         aria-label={`Tiến độ ${goal.name}`}
         aria-valuenow={progress}
         aria-valuetext={`${goal.percent}%, ${status.label}`}
-        className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"
+        className="relative mx-auto mt-4 size-32"
       >
-        <div className={`h-full rounded-full ${status.bar}`} style={{ width: `${progress}%` }} />
+        <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden>
+          <circle cx="18" cy="18" r="15.5" fill="none" strokeWidth="3" className="stroke-slate-100" />
+          {progress > 0 && (
+            <circle
+              cx="18"
+              cy="18"
+              r="15.5"
+              fill="none"
+              strokeWidth="3"
+              strokeLinecap="round"
+              pathLength={100}
+              strokeDasharray={`${progress} 100`}
+              className={status.ring}
+            />
+          )}
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-2xl font-bold tabular-nums">
+          {goal.percent}%
+        </span>
       </div>
+      <p className="mt-3 text-center text-sm">
+        <strong className="text-base">{formatMoney(goal.currentAmount)}</strong>{' '}
+        <span className="text-slate-600">/ {formatMoney(goal.targetAmount)}</span>
+      </p>
 
       <dl className="mt-4 mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-slate-600">Hạn</dt>
@@ -69,18 +85,18 @@ export default function GoalCard({ goal, onDeposit, onHistory, onEdit, onDelete 
 
       <div className="mt-auto flex flex-wrap gap-2">
         {!completed && (
-          <Button onClick={onDeposit} aria-label={`Nạp tiền vào ${goal.name}`}>
+          <Button onClick={onDeposit} aria-label={`Nạp tiền vào ${goal.name}`} className="flex-1">
             Nạp tiền
           </Button>
         )}
-        <Button variant="secondary" onClick={onHistory} aria-label={`Lịch sử nạp của ${goal.name}`}>
-          Lịch sử
+        <Button variant="secondary" onClick={onHistory} aria-label={`Lịch sử nạp của ${goal.name}`} title="Lịch sử nạp" className="px-3">
+          <History size={16} aria-hidden />
         </Button>
-        <Button variant="secondary" onClick={onEdit} aria-label={`Sửa ${goal.name}`}>
-          Sửa
+        <Button variant="secondary" onClick={onEdit} aria-label={`Sửa ${goal.name}`} title="Sửa" className="px-3">
+          <Pencil size={16} aria-hidden />
         </Button>
-        <Button variant="secondary" onClick={onDelete} aria-label={`Xóa ${goal.name}`}>
-          Xóa
+        <Button variant="secondary" onClick={onDelete} aria-label={`Xóa ${goal.name}`} title="Xóa" className="px-3">
+          <Trash2 size={16} aria-hidden />
         </Button>
       </div>
     </article>

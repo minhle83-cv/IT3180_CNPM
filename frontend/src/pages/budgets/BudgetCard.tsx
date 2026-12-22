@@ -1,13 +1,13 @@
-import CategoryIcon from '../../components/ui/CategoryIcon'
+import CategoryBadge from '../../components/ui/CategoryBadge'
 import Button from '../../components/ui/Button'
 import type { AlertLevel, Budget } from '../../types/common'
 import { formatMoney } from '../../utils/format'
 
 const levelStyles = {
-  NORMAL: { label: 'Bình thường', badge: 'bg-green-100 text-green-800', bar: 'bg-income' },
-  NEAR: { label: 'Gần chạm hạn mức', badge: 'bg-amber-100 text-amber-900', bar: 'bg-amber-600' },
-  OVER: { label: 'Đã đạt hoặc vượt hạn mức', badge: 'bg-red-100 text-red-800', bar: 'bg-expense' },
-} satisfies Record<AlertLevel, { label: string; badge: string; bar: string }>
+  NORMAL: { label: 'Bình thường', short: 'Bình thường', badge: 'bg-green-100 text-green-800', bar: 'bg-income' },
+  NEAR: { label: 'Gần chạm hạn mức', short: 'Gần hạn mức', badge: 'bg-amber-100 text-amber-900', bar: 'bg-amber-600' },
+  OVER: { label: 'Đã đạt hoặc vượt hạn mức', short: 'Hết hạn mức', badge: 'bg-red-100 text-red-800', bar: 'bg-expense' },
+} satisfies Record<AlertLevel, { label: string; short: string; badge: string; bar: string }>
 
 export default function BudgetCard({
   budget,
@@ -33,13 +33,13 @@ export default function BudgetCard({
     : 'Chênh lệch vượt phạm vi hiển thị chính xác'
 
   return (
-    <article aria-labelledby={`budget-${budget.id}`} className="min-w-0 rounded-xl border border-slate-200 bg-white p-4">
+    <article aria-labelledby={`budget-${budget.id}`} className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={`budget-${budget.id}`} className="flex min-w-0 items-center gap-2 font-semibold">
-          <span className="shrink-0 text-brand"><CategoryIcon name={budget.category?.icon ?? 'wallet'} /></span>
+          <CategoryBadge name={budget.category?.icon ?? 'wallet'} />
           <span className="wrap-anywhere">{name}</span>
         </h3>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${level.badge}`}>{level.label}</span>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${level.badge}`}>{level.short}</span>
       </div>
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
         <p><strong>{spent}</strong> <span className="text-slate-600">/ {limit}</span></p>

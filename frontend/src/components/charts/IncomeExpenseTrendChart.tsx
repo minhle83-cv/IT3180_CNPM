@@ -34,17 +34,21 @@ export default function IncomeExpenseTrendChart({
     <div style={{ width: '100%', height }} aria-label="Biểu đồ thu chi theo thời gian">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+          <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e2e9ef" />
           <XAxis
             dataKey="period"
             tickFormatter={formatChartPeriod}
             tick={{ fontSize: 12, fill: '#475569' }}
             minTickGap={16}
+            axisLine={false}
+            tickLine={false}
           />
           <YAxis
             tickFormatter={(value: number) => formatCompactVnd(value)}
             tick={{ fontSize: 12, fill: '#475569' }}
             width={56}
+            axisLine={false}
+            tickLine={false}
           />
           <Tooltip
             labelFormatter={(label) => `Kỳ: ${formatChartPeriod(String(label ?? ''))}`}
@@ -54,10 +58,15 @@ export default function IncomeExpenseTrendChart({
             ]}
           />
           <Legend
-            formatter={(value: string) => (value === 'income' ? 'Thu nhập' : 'Chi tiêu')}
+            itemSorter={null}
+            iconType="circle"
+            iconSize={9}
+            formatter={(value: string) => (
+              <span className="text-sm text-slate-600">{value === 'income' ? 'Thu nhập' : 'Chi tiêu'}</span>
+            )}
           />
-          <Bar dataKey="income" name="income" fill="#15803d" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="expense" name="expense" fill="#b91c1c" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="income" name="income" fill="#0d9488" radius={[4, 4, 0, 0]} maxBarSize={28} />
+          <Bar dataKey="expense" name="expense" fill="#e8735a" radius={[4, 4, 0, 0]} maxBarSize={28} />
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -1,22 +1,28 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Plus, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
 import { budgetApi } from '../../api/budgetApi'
+import { categoryApi } from '../../api/categoryApi'
 import { goalApi } from '../../api/goalApi'
 import { reportApi } from '../../api/reportApi'
-import { transactionApi } from '../../api/transactionApi'
+import { transactionApi, type TransactionChangeResult } from '../../api/transactionApi'
 import CategoryPieChart from '../../components/charts/CategoryPieChart'
 import IncomeExpenseTrendChart from '../../components/charts/IncomeExpenseTrendChart'
-import CategoryIcon from '../../components/ui/CategoryIcon'
+import CategoryBadge from '../../components/ui/CategoryBadge'
+import Button from '../../components/ui/Button'
 import EmptyState from '../../components/ui/EmptyState'
 import ErrorState from '../../components/ui/ErrorState'
 import PageHeader from '../../components/ui/PageHeader'
 import Spinner from '../../components/ui/Spinner'
-import type { AlertLevel, Budget, Goal, GoalStatus, Transaction } from '../../types/common'
+import StatCard from '../../components/ui/StatCard'
+import type { AlertLevel, Budget, Category, Goal, GoalStatus, Transaction } from '../../types/common'
 import type { CategoryBreakdownItem, ReportSummary, TrendPoint } from '../../types/report'
 import { getApiError } from '../../utils/apiError'
+import { showBudgetAlerts } from '../../utils/budgetAlerts'
 import { formatDate, formatMoney } from '../../utils/format'
 import { formatChangePercent, getCurrentMonthRange } from '../reports/dateRange'
+import TransactionFormModal from '../transactions/TransactionFormModal'
 
 const ALERT_META: Record<AlertLevel, { label: string; bar: string; badge: string }> = {
   NORMAL: {
@@ -25,12 +31,12 @@ const ALERT_META: Record<AlertLevel, { label: string; bar: string; badge: string
     badge: 'bg-emerald-50 text-emerald-700',
   },
   NEAR: {
-    label: 'Gần vượt',
+    label: 'Gần hạn mức',
     bar: 'bg-amber-500',
     badge: 'bg-amber-50 text-amber-800',
   },
   OVER: {
-    label: 'Vượt hạn mức',
+    label: 'Hết hạn mức',
     bar: 'bg-expense',
     badge: 'bg-red-50 text-expense',
   },
@@ -62,11 +68,30 @@ function SectionLink({ to, label }: { to: string; label: string }) {
   )
 }
 
+/** Thu tăng là tốt, chi tăng là xấu, nên màu tùy theo loại số liệu. */
+function ChangeNote({ percent, goodWhenUp }: { percent: number | null; goodWhenUp: boolean }) {
+  const tone =
+    percent === null || percent === 0
+      ? 'bg-slate-100 text-slate-700'
+      : percent > 0 === goodWhenUp
+        ? 'bg-emerald-50 text-emerald-700'
+        : 'bg-red-50 text-expense'
+  return (
+    <>
+      <span className={`mr-1.5 inline-block rounded-full px-2 py-0.5 font-semibold tabular-nums ${tone}`}>
+        {formatChangePercent(percent)}
+      </span>
+      so với kỳ trước
+    </>
+  )
+}
+
 export default function DashboardPage() {
   const [range] = useState(() => getCurrentMonthRange())
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
+  const [formCategories, setFormCategories] = useState<Category[] | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -125,6 +150,21 @@ export default function DashboardPage() {
     setReloadKey((prev) => prev + 1)
   }
 
+  async function openForm() {
+    try {
+      setFormCategories(await categoryApi.list())
+    } catch (error) {
+      toast.error(getApiError(error).message)
+    }
+  }
+
+  function handleSaved(result: TransactionChangeResult) {
+    setFormCategories(null)
+    toast.success('Đã thêm giao dịch')
+    showBudgetAlerts(result.alerts)
+    handleRetry()
+  }
+
   if (loading) return <Spinner />
 
   if (!data || data.allFailedMessage) {
@@ -146,8 +186,18 @@ export default function DashboardPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title={`Tổng quan tháng ${range.month}/${range.year}`}
-        actions={<SectionLink to="/reports" label="Xem báo cáo chi tiết" />}
+        title={`Tổng quan tháng ${range.month}/${range.year}`} description="Tình hình thu chi và các kế hoạch tài chính của bạn."
+        actions={
+          <>
+            <span className="mr-2">
+              <SectionLink to="/reports" label="Xem báo cáo" />
+            </span>
+            <Button onClick={() => void openForm()}>
+              <Plus size={16} aria-hidden />
+              Thêm giao dịch
+            </Button>
+          </>
+        }
       />
 
       {data.failedSections.length > 0 && (
@@ -160,45 +210,30 @@ export default function DashboardPage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Tổng thu nhập</p>
-          <p className="mt-1 text-2xl font-semibold text-income tabular-nums">
-            {data.summary ? formatMoney(data.summary.income) : '—'}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            So với kỳ trước:{' '}
-            <span className="font-medium text-slate-700">
-              {data.summary ? formatChangePercent(data.summary.incomeChangePercent) : '—'}
-            </span>
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Tổng chi tiêu</p>
-          <p className="mt-1 text-2xl font-semibold text-expense tabular-nums">
-            {data.summary ? formatMoney(data.summary.expense) : '—'}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            So với kỳ trước:{' '}
-            <span className="font-medium text-slate-700">
-              {data.summary ? formatChangePercent(data.summary.expenseChangePercent) : '—'}
-            </span>
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Số dư trong tháng</p>
-          <p
-            className={`mt-1 text-2xl font-semibold tabular-nums ${
-              data.summary && data.summary.balance < 0 ? 'text-expense' : 'text-slate-900'
-            }`}
-          >
-            {data.summary ? formatMoney(data.summary.balance) : '—'}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Từ {formatDate(range.from)} đến {formatDate(range.to)}
-          </p>
-        </div>
+        <StatCard
+          label="Tổng thu nhập"
+          icon={ArrowDownLeft}
+          tone="income"
+          value={data.summary ? formatMoney(data.summary.income) : '—'}
+        >
+          <ChangeNote percent={data.summary?.incomeChangePercent ?? null} goodWhenUp />
+        </StatCard>
+        <StatCard
+          label="Tổng chi tiêu"
+          icon={ArrowUpRight}
+          tone="expense"
+          value={data.summary ? formatMoney(data.summary.expense) : '—'}
+        >
+          <ChangeNote percent={data.summary?.expenseChangePercent ?? null} goodWhenUp={false} />
+        </StatCard>
+        <StatCard
+          label="Số dư trong tháng"
+          icon={Wallet}
+          tone={data.summary && data.summary.balance < 0 ? 'expense' : 'neutral'}
+          value={data.summary ? formatMoney(data.summary.balance) : '—'}
+        >
+          Từ {formatDate(range.from)} đến {formatDate(range.to)}
+        </StatCard>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -347,9 +382,7 @@ export default function DashboardPage() {
             {recentTxns.map((txn) => (
               <li key={txn.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                    <CategoryIcon name={txn.category.icon} size={18} />
-                  </span>
+                  <CategoryBadge name={txn.category.icon} size={18} />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-slate-900">{txn.category.name}</p>
                     <p className="truncate text-xs text-slate-500">
@@ -371,6 +404,15 @@ export default function DashboardPage() {
           </ul>
         )}
       </div>
+
+      {formCategories && (
+        <TransactionFormModal
+          initial={null}
+          categories={formCategories}
+          onSaved={handleSaved}
+          onClose={() => setFormCategories(null)}
+        />
+      )}
     </section>
   )
 }
