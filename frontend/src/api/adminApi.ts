@@ -1,4 +1,7 @@
 import type {
+  AdminOverview,
+  AdminReportParams,
+  AdminReportPoint,
   AdminUser,
   AdminUserDetail,
   AdminUsersParams,
@@ -6,7 +9,7 @@ import type {
   UpdateAdminCategoryRequest,
 } from '../types/admin'
 import type { Category, Page } from '../types/common'
-import { request } from './axiosClient'
+import { request, requestFile } from './axiosClient'
 
 export const adminApi = {
   listUsers: (params: AdminUsersParams = {}) =>
@@ -25,4 +28,10 @@ export const adminApi = {
     request<Category>({ method: 'PUT', url: `/admin/categories/${id}`, data }),
   hideCategory: (id: number) =>
     request<void>({ method: 'DELETE', url: `/admin/categories/${id}` }),
+  getOverview: () =>
+    request<AdminOverview>({ url: '/admin/overview' }),
+  getReports: (params: AdminReportParams) =>
+    request<AdminReportPoint[]>({ url: '/admin/reports', params }),
+  exportReportsCsv: (params: AdminReportParams) =>
+    requestFile({ url: '/admin/reports/export', params }),
 }
