@@ -4,6 +4,7 @@ import {
   day,
   delta,
   goalBalance,
+  matchesQuery,
   totals,
 } from "../lib/finance";
 import { dateSeries } from "../lib/stats";
@@ -59,5 +60,18 @@ describe("Mục tiêu", () => {
     expect(goalBalance(100000, -100001)).toBeNull();
     expect(goalBalance(100000, -100000)).toBe(0);
     expect(goalBalance(100000, 50000)).toBe(150000);
+  });
+});
+describe("Tìm kiếm tiếng Việt", () => {
+  it("không phân biệt chữ hoa chữ thường có dấu và chuẩn hóa Unicode", () => {
+    expect(matchesQuery("Bữa trưa QA", "BỮA TRƯA QA")).toBe(true);
+    expect(matchesQuery("Bữa trưa QA", "bữa trưa")).toBe(true);
+    expect(matchesQuery("Nguyễn Minh Anh", "NGUYỄN")).toBe(true);
+    expect(matchesQuery("Nguyễn Minh Anh", "nguyễn")).toBe(true);
+    expect(matchesQuery("Đồ dùng cá nhân", "đồ dùng")).toBe(true);
+    expect(matchesQuery("Bu\u031b\u0303a tru\u031ba", "BỮA TRƯA")).toBe(true);
+    expect(matchesQuery("Bữa trưa QA", "Ăn tối")).toBe(false);
+    expect(matchesQuery(null, "BỮA")).toBe(false);
+    expect(matchesQuery(undefined, "BỮA")).toBe(false);
   });
 });

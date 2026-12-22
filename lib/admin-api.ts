@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { z } from "zod";
 import { db } from "./db";
+import { matchesQuery, normalizeSearch } from "./finance";
 import { fail, input, missing, publicUser } from "./server";
 import {
   appearance,
@@ -34,46 +35,47 @@ export async function adminUsers(
         active: z.enum(["true", "false"]).optional(),
       })
       .parse(query);
+    const needle = q ? normalizeSearch(q) : "";
     const where: Prisma.UserWhereInput = {
       role: selectedRole,
       isActive: active === undefined ? undefined : active === "true",
+    };
+    const select = {
+      ...publicUser,
+      _count: { select: { transactions: true } },
     };
     const orderBy: Prisma.UserOrderByWithRelationInput[] = [
       { createdAt: "desc" },
       { id: "desc" },
     ];
-    const select = {
-      ...publicUser,
-      _count: { select: { transactions: true } },
-    } satisfies Prisma.UserSelect;
-    const offset = (page - 1) * size;
-    if (q) {
-      const search = textMatcher(q);
-      return db.$transaction(async (tx) => {
-        const candidates = await tx.user.findMany({
+    if (!needle) {
+      const [items, total] = await db.$transaction([
+        db.user.findMany({
           where,
-          select: { id: true, fullName: true, email: true },
+          select,
           orderBy,
-        });
-        const matches = candidates.filter(
-          (user) => search(user.fullName) || search(user.email),
-        );
-        const ids = matches.slice(offset, offset + size).map(({ id }) => id);
-        const items = ids.length
-          ? await tx.user.findMany({
-              where: { id: { in: ids } },
-              select,
-              orderBy,
-            })
-          : [];
-        return { items, total: matches.length, page, size };
-      });
+          skip: (page - 1) * size,
+          take: size,
+        }),
+        db.user.count({ where }),
+      ]);
+      return { items, total, page, size };
     }
-    const [items, total] = await db.$transaction([
-      db.user.findMany({ where, select, orderBy, skip: offset, take: size }),
-      db.user.count({ where }),
-    ]);
-    return { items, total, page, size };
+    const candidates = await db.user.findMany({
+      where,
+      select,
+      orderBy,
+    });
+    const filtered = candidates.filter(
+      (user) =>
+        matchesQuery(user.fullName, needle) || matchesQuery(user.email, needle),
+    );
+    return {
+      items: filtered.slice((page - 1) * size, page * size),
+      total: filtered.length,
+      page,
+      size,
+    };
   }
   if (id && request.method === "PATCH" && action === "password") {
     const data = await input(request, z.object({ password }));

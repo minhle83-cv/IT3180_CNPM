@@ -2,7 +2,15 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "./db";
 import { budgetRows, checkAlerts } from "./budgets";
-import { dateEnd, dateStart, goalBalance, month, shiftMonth } from "./finance";
+import {
+  dateEnd,
+  dateStart,
+  goalBalance,
+  matchesQuery,
+  month,
+  normalizeSearch,
+  shiftMonth,
+} from "./finance";
 import { fail, input, missing } from "./server";
 import {
   dateKey,
@@ -38,8 +46,8 @@ export async function transactionApi(
       });
     const { page, size, q, type, categoryId, from, to } = filters;
     if (from && to && from > to)
-      fail(400, "RANGE", "Từ ngày phải trước hoặc bằng Đến ngày.");
-
+      fail(400, "RANGE", "Chọn khoảng ngày hợp lệ.");
+    const needle = q ? normalizeSearch(q) : "";
     const where: Prisma.TransactionWhereInput = {
       userId,
       type,
@@ -54,42 +62,33 @@ export async function transactionApi(
       { createdAt: "desc" },
       { id: "desc" },
     ];
-    const offset = (page - 1) * size;
-
-    if (q) {
-      const search = textMatcher(q);
-      return db.$transaction(async (tx) => {
-        const candidates = await tx.transaction.findMany({
-          where: { ...where, note: { not: null } },
-          select: { id: true, note: true },
+    if (!needle) {
+      const [items, total] = await db.$transaction([
+        db.transaction.findMany({
+          where,
+          include: { category: true },
+          skip: (page - 1) * size,
+          take: size,
           orderBy,
-        });
-        const matches = candidates.filter(
-          ({ note }) => note !== null && search(note),
-        );
-        const ids = matches.slice(offset, offset + size).map(({ id }) => id);
-        const items = ids.length
-          ? await tx.transaction.findMany({
-              where: { ...where, id: { in: ids } },
-              include: { category: true },
-              orderBy,
-            })
-          : [];
-        return { items, total: matches.length, page, size };
-      });
+        }),
+        db.transaction.count({ where }),
+      ]);
+      return { items, total, page, size };
     }
-
-    const [items, total] = await db.$transaction([
-      db.transaction.findMany({
-        where,
-        include: { category: true },
-        skip: offset,
-        take: size,
-        orderBy,
-      }),
-      db.transaction.count({ where }),
-    ]);
-    return { items, total, page, size };
+    const candidates = await db.transaction.findMany({
+      where: { ...where, note: { not: null } },
+      include: { category: true },
+      orderBy,
+    });
+    const filtered = candidates.filter((item) =>
+      matchesQuery(item.note, needle),
+    );
+    return {
+      items: filtered.slice((page - 1) * size, page * size),
+      total: filtered.length,
+      page,
+      size,
+    };
   }
   if (request.method === "GET" && id)
     return (
