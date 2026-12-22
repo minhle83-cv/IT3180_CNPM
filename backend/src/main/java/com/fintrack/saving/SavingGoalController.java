@@ -2,6 +2,8 @@ package com.fintrack.saving;
 
 import com.fintrack.common.dto.ApiResponse;
 import com.fintrack.common.security.AuthUser;
+import com.fintrack.saving.dto.DepositRequest;
+import com.fintrack.saving.dto.DepositResult;
 import com.fintrack.saving.dto.GoalDetailResponse;
 import com.fintrack.saving.dto.GoalRequest;
 import com.fintrack.saving.dto.GoalResponse;
@@ -57,5 +59,12 @@ public class SavingGoalController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal AuthUser user, @PathVariable long id) {
         goalService.delete(user.id(), id);
+    }
+
+    @PostMapping("/{id}/deposits")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<DepositResult> deposit(
+            @AuthenticationPrincipal AuthUser user, @PathVariable long id, @Valid @RequestBody DepositRequest request) {
+        return ApiResponse.of(goalService.deposit(user.id(), id, request));
     }
 }

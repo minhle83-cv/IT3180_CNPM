@@ -1,6 +1,12 @@
 package com.fintrack.saving;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fintrack.common.config.AppProperties;
 import com.fintrack.common.security.JwtService;
+import com.fintrack.notification.NotificationService;
+import com.fintrack.notification.NotificationType;
 import com.fintrack.support.IntegrationTest;
 import com.fintrack.user.User;
 import jakarta.persistence.EntityManager;
@@ -23,8 +31,10 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.ResultActions;
 
-/** UC10: thêm, sửa, xóa, xem mục tiêu. Hôm nay cố định là 15/11/2026. */
+/** UC10: thêm, sửa, xóa, xem mục tiêu và nạp tiền. Hôm nay cố định là 15/11/2026. */
 class SavingGoalControllerTest extends IntegrationTest {
 
     static final LocalDate TODAY = LocalDate.of(2026, 11, 15);
@@ -41,6 +51,7 @@ class SavingGoalControllerTest extends IntegrationTest {
 
     @Autowired private AppProperties appProperties;
     @Autowired private EntityManager entityManager;
+    @MockitoBean private NotificationService notificationService;
 
     private User userA;
     private User userB;
@@ -154,6 +165,89 @@ class SavingGoalControllerTest extends IntegrationTest {
         entityManager.flush(); // test chưa commit nên phải đẩy thay đổi xuống CSDL trước khi đọc bằng JDBC
         assertThat(jdbc.queryForObject("SELECT status FROM saving_goals WHERE id = ?", String.class, id))
                 .isEqualTo("COMPLETED");
+        verify(notificationService)
+                .create(eq(userA.getId()), eq(NotificationType.GOAL_COMPLETED), contains("Mua xe"));
+    }
+
+    @Test
+    void suaMucTieuDaHoanThanh_khongBaoLai() throws Exception {
+        long id = insertGoal(userA, 1_000_000, 1_000_000, TODAY.plusMonths(3));
+        mvc.perform(put("/api/goals/" + id).header("Authorization", bearer(userA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("Tên khác", 1_000_000, TODAY.plusMonths(3))))
+                .andExpect(status().isOk());
+        verifyNoNotification();
+    }
+
+    private ResultActions deposit(User user, long goalId, long amount, String date) throws Exception {
+        return mvc.perform(post("/api/goals/" + goalId + "/deposits").header("Authorization", bearer(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amount\":" + amount + ",\"depositDate\":\"" + date + "\"}"));
+    }
+
+    private void verifyNoNotification() {
+        verify(notificationService, never()).create(anyLong(), any(), any());
+    }
+
+    private long depositCount(long goalId) {
+        entityManager.flush();
+        return jdbc.queryForObject("SELECT COUNT(*) FROM saving_deposits WHERE goal_id = ?", Long.class, goalId);
+    }
+
+    @Test
+    void napTien_chuaDu_congTienVaChuaBao() throws Exception {
+        long id = insertGoal(userA, 1_000_000, 0, TODAY.plusMonths(2));
+        deposit(userA, id, 400_000, TODAY.toString())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.justCompleted").value(false))
+                .andExpect(jsonPath("$.data.goal.currentAmount").value(400_000))
+                .andExpect(jsonPath("$.data.goal.remaining").value(600_000))
+                .andExpect(jsonPath("$.data.goal.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.goal.monthlySuggestion").value(300_000));
+        assertThat(depositCount(id)).isEqualTo(1);
+        verifyNoNotification();
+    }
+
+    @Test
+    void napVuotSoConThieu_hoanThanhVaTaoThongBao() throws Exception {
+        long id = insertGoal(userA, 1_000_000, 900_000, TODAY.minusDays(3));
+        deposit(userA, id, 250_000, TODAY.toString())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.justCompleted").value(true))
+                .andExpect(jsonPath("$.data.goal.currentAmount").value(1_150_000))
+                .andExpect(jsonPath("$.data.goal.status").value("COMPLETED"));
+        verify(notificationService)
+                .create(eq(userA.getId()), eq(NotificationType.GOAL_COMPLETED), contains("Mua laptop"));
+    }
+
+    @Test
+    void napVaoMucTieuDaXong_tra409() throws Exception {
+        long id = insertGoal(userA, 1_000_000, 1_000_000, TODAY.plusMonths(2));
+        deposit(userA, id, 1, TODAY.toString())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GOAL_COMPLETED"));
+        assertThat(depositCount(id)).isZero();
+        verifyNoNotification();
+    }
+
+    @Test
+    void napTien_duLieuSai_tra400KemLoiTungTruong() throws Exception {
+        long id = insertGoal(userA, 1_000_000, 0, TODAY.plusMonths(2));
+        deposit(userA, id, 0, "2999-01-01")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.amount").exists())
+                .andExpect(jsonPath("$.errors.depositDate").exists());
+        assertThat(depositCount(id)).isZero();
+    }
+
+    @Test
+    void nguoiDungBNapVaoMucTieuCuaA_tra404() throws Exception {
+        long id = insertGoal(userA, 1_000_000, 0, TODAY.plusMonths(2));
+        deposit(userB, id, 100_000, TODAY.toString())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        assertThat(depositCount(id)).isZero();
     }
 
     @Test
