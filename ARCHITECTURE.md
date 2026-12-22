@@ -109,7 +109,7 @@ flowchart LR
         ├── store/      # authStore.ts, notificationStore.ts
         ├── router/     # index.tsx, PrivateRoute.tsx, AdminRoute.tsx
         ├── components/ # layout/, charts/, form/, ui/
-        ├── pages/      # auth, dashboard, transactions, categories, budgets, goals,
+        ├── pages/      # landing, auth, dashboard, transactions, categories, budgets, goals,
         │               # reports, notifications, profile, admin
         ├── types/      # kiểu dữ liệu khớp docs/api.md, một file cho mỗi module
         └── utils/      # format.ts (tiền, ngày)

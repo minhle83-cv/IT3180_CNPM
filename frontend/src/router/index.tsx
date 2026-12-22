@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import AppLayout from '../components/layout/AppLayout'
 import AuthLayout from '../components/layout/AuthLayout'
 import AdminRoute from './AdminRoute'
@@ -61,5 +61,5 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  { path: '*', element: <HomeRedirect /> },
+  { path: '*', element: <Navigate to="/" replace /> },
 ])
