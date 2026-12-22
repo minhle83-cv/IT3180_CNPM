@@ -1,0 +1,27 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import type { User } from '../types/common'
+
+type AuthState = {
+  token: string | null
+  user: User | null
+  login: (token: string, user: User) => void
+  /** Dùng sau khi đổi mật khẩu: backend trả token mới. */
+  setToken: (token: string) => void
+  setUser: (user: User) => void
+  logout: () => void
+}
+
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set) => ({
+      token: null,
+      user: null,
+      login: (token, user) => set({ token, user }),
+      setToken: (token) => set({ token }),
+      setUser: (user) => set({ user }),
+      logout: () => set({ token: null, user: null }),
+    }),
+    { name: 'fintrack-auth' },
+  ),
+)
