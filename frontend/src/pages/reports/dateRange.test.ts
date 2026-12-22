@@ -4,6 +4,8 @@ import {
   formatChartPeriod,
   formatCompactVnd,
   getCurrentMonthRange,
+  getPresetRange,
+  validateDateRange,
 } from './dateRange'
 
 describe('getCurrentMonthRange', () => {
@@ -14,6 +16,45 @@ describe('getCurrentMonthRange', () => {
       year: 2026,
       month: 12,
     })
+  })
+})
+
+describe('getPresetRange', () => {
+  it('tính đúng các khoảng thời gian nhanh', () => {
+    expect(getPresetRange('THIS_MONTH', '2026-12-22')).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-22',
+    })
+    expect(getPresetRange('LAST_MONTH', '2026-01-15')).toEqual({
+      from: '2025-12-01',
+      to: '2025-12-31',
+    })
+    expect(getPresetRange('LAST_30_DAYS', '2026-03-10')).toEqual({
+      from: '2026-02-09',
+      to: '2026-03-10',
+    })
+    expect(getPresetRange('THIS_QUARTER', '2026-11-05')).toEqual({
+      from: '2026-10-01',
+      to: '2026-11-05',
+    })
+    expect(getPresetRange('THIS_YEAR', '2026-08-20')).toEqual({
+      from: '2026-01-01',
+      to: '2026-08-20',
+    })
+  })
+})
+
+describe('validateDateRange', () => {
+  it('chấp nhận khoảng hợp lệ kể cả đúng 366 ngày', () => {
+    expect(validateDateRange('2026-12-01', '2026-12-22')).toBeNull()
+    expect(validateDateRange('2024-01-01', '2024-12-31')).toBeNull()
+  })
+
+  it('báo lỗi khi thiếu ngày, đảo ngày hoặc vượt quá 366 ngày', () => {
+    expect(validateDateRange('', '2026-12-22')).not.toBeNull()
+    expect(validateDateRange('2026-12-25', '2026-12-22')).not.toBeNull()
+    expect(validateDateRange('2024-01-01', '2025-01-01')).not.toBeNull()
+    expect(validateDateRange('2026-02-30', '2026-03-01')).not.toBeNull()
   })
 })
 

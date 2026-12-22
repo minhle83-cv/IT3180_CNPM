@@ -28,3 +28,17 @@ export type TrendPoint = {
   income: number
   expense: number
 }
+
+export type SpendingForecast = {
+  spent: number
+  forecast: number
+  daysPassed: number
+  daysInMonth: number
+}
+
+export type InsightCommentCode = 'EXPENSE_OVER_INCOME' | 'EXPENSE_INCREASED' | 'CATEGORY_DOMINANT'
+
+export type InsightComment = {
+  code: InsightCommentCode
+  message: string
+}
