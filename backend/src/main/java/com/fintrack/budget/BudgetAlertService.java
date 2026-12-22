@@ -12,6 +12,7 @@ public class BudgetAlertService {
 
     /** So mức chi mới với last_alert_level, trả về các cảnh báo vừa phát sinh. */
     public List<BudgetAlert> check(long userId, Set<BudgetKey> affected) {
-        throw new UnsupportedOperationException("Chưa viết: Đạt phụ trách");
+        // UC07 đã nối luồng gọi. UC08 sẽ bổ sung cập nhật trạng thái và phát cảnh báo.
+        return List.of();
     }
 }
