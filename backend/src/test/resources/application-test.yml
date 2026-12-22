@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:mysql://localhost:3306/fintrack_test}
+    username: ${DB_USER:fintrack}
+    password: ${DB_PASSWORD:fintrack_dev}
+  mail:
+    host: ""
+
+app:
+  jwt-secret: khoa-chi-dung-cho-test-khong-dung-o-noi-khac
+  admin-email: ""
+  admin-password: ""
